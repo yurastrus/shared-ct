@@ -107,11 +107,11 @@
                                     <strong>{{ ident.verifier_label }}:</strong>
                                     <span class="identification-species">
                                         {% if ident.species_id and ident.species_id > 0 %}
-                                            {{ ident.species.common_name_ua or ident.species.scientific_name }}
-                                        {% elif ident.species_id == -1 %}
-                                            <em>{{ _('Пусто (немає тварин)') }}</em>
-                                        {% else %}
+                                            {{ ident.species_label }}
+                                        {% elif ident.species_id == -2 %}
                                             <em>{{ _('Інший вид (немає у списку)') }}</em>
+                                        {% else %}
+                                            <em>{{ ident.species_label }}</em>
                                         {% endif %}
                                     </span>;
                                     <small>{{ ident.created_at.strftime('%d.%m.%Y') }}</small>

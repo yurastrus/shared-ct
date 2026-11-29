@@ -186,6 +186,30 @@ def admin_ai_pause_status(lang_code):
 _FLAG_AUTHOR_PREFIX = 'ct-flag-author-v1:'
 
 
+def species_label(species_id, species, lang):
+    """Name of an identification's species for display.
+
+    The service categories with long-standing translations keep them; any
+    other species, real (> 0) or a general category such as "Bird" (-18) or
+    "Not identifiable" (-6), takes its name from the species reference.
+    (Until 2026-11-29 the photo viewer showed every negative id except -1 as
+    "Other species", so a "Bird" vote read as "Other species".)
+    """
+    fixed = {
+        -1: _('Пусто (немає тварин)'),
+        -2: _('Інший вид'),
+        -3: _('Автомобіль'),
+        -4: _('Мотоцикл'),
+        -5: _('Людина'),
+    }
+    if species_id in fixed:
+        return fixed[species_id]
+    if species is None:
+        return _('Невідомо')
+    name = species.common_name_en if lang == 'en' else species.common_name_ua
+    return name or species.scientific_name
+
+
 def _split_flag_note(value):
     """Read the author and comment, including older plain-text comments."""
     if value and value.startswith(_FLAG_AUTHOR_PREFIX):
@@ -3699,6 +3723,8 @@ def view_photo(lang_code, photo_id=None, observation_id=None, photo_index=None):
         }
         for ident in photo.identifications:
             ident.verifier_label = label_by_user[ident.user_id]
+            ident.species_label = species_label(
+                ident.species_id, ident.species, g.lang_code)
 
         # Step 5: Prepare navigation data for the series
         series_photos = []
@@ -5048,27 +5074,10 @@ def next_observation_for_identification(lang_code):
                     if known is None or ident.photo_id == known['_photo_id']:
                         # We are guaranteed to take the identification from the earliest photo
                         user = User.query.get(ident.user_id) if known is None else None
-                        species_name = "Невідомо"
-                        if ident.species_id and ident.species_id > 0:
-                            species = ct_session.query(Species).get(ident.species_id)
-                            if species:
-                                if g.lang_code == 'uk' and species.common_name_ua:
-                                    species_name = species.common_name_ua
-                                elif g.lang_code == 'en' and species.common_name_en:
-                                    species_name = species.common_name_en
-                                else:
-                                    species_name = species.scientific_name
-                        elif ident.species_id == -1:
-                            species_name = _('Пусто (немає тварин)')
-                        elif ident.species_id == -2:
-                            species_name = _('Інший вид')
-                        elif ident.species_id == -5:
-                            species_name = _('Людина')
-                        elif ident.species_id == -3:
-                            species_name = _('Автомобіль')
-                        elif ident.species_id == -4:
-                            species_name = _('Мотоцикл')
-                        
+                        species = (ct_session.query(Species).get(ident.species_id)
+                                   if ident.species_id else None)
+                        species_name = species_label(ident.species_id, species, g.lang_code)
+
                         if known is not None:
                             # Further species of the same verifier: one line,
                             # each species with its own count.
