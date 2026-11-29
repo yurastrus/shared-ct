@@ -137,6 +137,20 @@ def is_multi_species(votes):
 
 UNIDENTIFIABLE_SPECIES_ID = -6   # "Неможливо визначити"
 UNIDENTIFIABLE_MIN_VOTERS = 5    # owner's rule 2026-10-30: give someone else a chance
+OTHER_SPECIES_ID = -2            # "Інший вид": never a closing answer (owner, 2026-11-29)
+
+
+def other_species_accepted(per_species, voters, primary):
+    """True when "Other species" is among the series' accepted species.
+
+    Owner's rule 2026-11-29: a series does not close while "Other species" is
+    accepted. "Other" says only that the animal is not in the list; the
+    general categories (Bird, Mammal, ...) exist for that, so the series stays
+    in the queue until people agree on something meaningful. Before this rule
+    such series closed and were then kept from the archive forever, waiting
+    for an operator page that never existed (42 series on prod).
+    """
+    return OTHER_SPECIES_ID in accepted_species(per_species, voters, primary)
 
 
 def can_close(per_species, voters, multi):
@@ -158,6 +172,8 @@ def can_close(per_species, voters, multi):
     # unidentifiable is soon cleaned away.
     top = max(per_species.items(), key=lambda kv: kv[1][0])[0]
     if top == UNIDENTIFIABLE_SPECIES_ID and voters < UNIDENTIFIABLE_MIN_VOTERS:
+        return False
+    if other_species_accepted(per_species, voters, top):
         return False
     if not multi:
         return True
@@ -275,6 +291,7 @@ def weighted_close(votes, weight_of, ai=None,
     ranks species by head count) sees the same winner:
       - the leader is named by more than half of the people;
       - 'not identifiable' still needs five people (can_close);
+      - never while 'other species' is accepted (other_species_accepted);
       - when someone named several species, every named species must be
         decided as before (can_close with multi=True).
     """
@@ -293,6 +310,8 @@ def weighted_close(votes, weight_of, ai=None,
     if lead < threshold - 1e-9:
         return None
     if per_species[leader][0] * 2 <= voters:
+        return None
+    if other_species_accepted(per_species, voters, leader):
         return None
     multi = any(n > 1 for n in _species_per_user(pairs).values())
     if leader == UNIDENTIFIABLE_SPECIES_ID or multi:

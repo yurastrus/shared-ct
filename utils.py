@@ -14,7 +14,7 @@ from .database import get_ct_session, close_ct_session, get_ct_engine
 from .models import Location, Observation, Photo, UploadBatch, Identification
 from .consensus import (weighted_close, WEIGHTED_THRESHOLD_DEFAULT,
                         AI_VOTE_FACTOR_DEFAULT, accepted_species, can_close, consensus_ctes, is_multi_species, tally_votes,
-                        UNIDENTIFIABLE_MIN_VOTERS, UNIDENTIFIABLE_SPECIES_ID)
+                        UNIDENTIFIABLE_MIN_VOTERS, UNIDENTIFIABLE_SPECIES_ID, OTHER_SPECIES_ID)
 
 
 def get_user_ct_stats(user_id, lang='uk'):
@@ -1090,8 +1090,13 @@ def migrate_pending_observations_to_single_identification():
                   SELECT observation_id FROM RankedConsensus
                   WHERE rn = 1 AND species_id = :unidentifiable
                     AND voters < :unidentifiable_min)
+              -- consensus.other_species_accepted: never close on "Other species"
+              AND observation_id NOT IN (
+                  SELECT observation_id FROM RankedConsensus
+                  WHERE species_id = :other AND accepted)
             ORDER BY observation_id, rn
         """), {'min_ids': min_identifications,
+               'other': OTHER_SPECIES_ID,
                'unidentifiable': UNIDENTIFIABLE_SPECIES_ID,
                'unidentifiable_min': UNIDENTIFIABLE_MIN_VOTERS}).fetchall()
 
