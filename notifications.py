@@ -2,11 +2,11 @@
 """Email reminders to verifiers about pending (unidentified) camera-trap series."""
 from flask import current_app
 from flask_mail import Message
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, func, distinct
 from sqlalchemy.orm import sessionmaker
 
 from app.extensions import mail, db
-from app.models import Role
+from app.models import Role, Institution
 from app.camera_traps.access import allowed_institution_ids
 from app.camera_traps.database import get_ct_engine
 from app.camera_traps.models import (
@@ -67,9 +67,10 @@ def send_identification_reminders():
     for user in users_with_email:
         ct_session = Session()
         try:
-            count = _count_pending_for_user(ct_session, user)
+            breakdown = _pending_breakdown(ct_session, user)
+            count = breakdown['total']
             if count >= 10:
-                _send_reminder_email(user, count)
+                _send_reminder_email(user, count, breakdown)
                 sent += 1
                 current_app.logger.info(
                     f"Reminder sent: {user.email} ({count} series)"
@@ -86,8 +87,8 @@ def send_identification_reminders():
     return sent, skipped
 
 
-def _count_pending_for_user(ct_session, user):
-    """Count pending series still available for this user to identify.
+def _pending_query(ct_session, user, user_inst_ids, is_admin):
+    """Pending series this user has not voted on and is allowed to see.
 
     Mirrors the logic of /api/identification-stats.
     """
@@ -95,40 +96,123 @@ def _count_pending_for_user(ct_session, user):
         ct_session.query(Identification.photo_id)
         .filter_by(user_id=user.id)
     )
+    query = ct_session.query(Observation.id).filter(
+        Observation.status == 'pending',
+        ~Observation.photos.any(Photo.id.in_(user_identified_photos))
+    )
+    if is_admin:
+        return query
 
+    if user_inst_ids:
+        allowed_location_ids = select(location_institutions.c.location_id).where(
+            location_institutions.c.institution_id.in_(user_inst_ids)
+        )
+        location_filter = or_(
+            Location.visibility_level == 0,
+            Location.id.in_(allowed_location_ids)
+        )
+    else:
+        location_filter = (Location.visibility_level == 0)
+    return (
+        query
+        .join(Location, Observation.location_id == Location.id)
+        .filter(location_filter)
+    )
+
+
+def _count_pending_for_user(ct_session, user):
+    """Count pending series still available for this user to identify."""
+    return _pending_breakdown(ct_session, user)['total']
+
+
+def _pending_breakdown(ct_session, user):
+    """Split the user's pending series by where they come from.
+
+    Returns a dict:
+      ``total``         distinct series, the number the letter used to show;
+      ``institutions``  ``[(name, count), ...]`` for each of the user's
+                        camera-trap institutions with at least one series,
+                        largest first;
+      ``other``         series at locations tied to none of those institutions
+                        (public locations). For an admin the rows cover every
+                        institution and ``other`` is locations with none.
+
+    A location may belong to several of the user's institutions, so the
+    institution rows can add up to more than ``total``.
+    """
     is_admin = user.has_role('admin')
     # Camera-trap access only: somebody granted PAM alone must not be reminded
     # about photo series they cannot see.
     user_inst_ids = allowed_institution_ids(user)
 
-    if not is_admin:
-        if user_inst_ids:
-            allowed_location_ids = select(location_institutions.c.location_id).where(
-                location_institutions.c.institution_id.in_(user_inst_ids)
-            )
-            location_filter = or_(
-                Location.visibility_level == 0,
-                Location.id.in_(allowed_location_ids)
-            )
-        else:
-            location_filter = (Location.visibility_level == 0)
+    base = _pending_query(ct_session, user, user_inst_ids, is_admin)
+    obs_ids = base.subquery()
 
-    query = ct_session.query(Observation.id).filter(
-        Observation.status == 'pending',
-        ~Observation.photos.any(Photo.id.in_(user_identified_photos))
-    )
+    total = ct_session.query(func.count(distinct(obs_ids.c.id))).scalar() or 0
 
-    if not is_admin:
-        query = (
-            query
-            .join(Location, Observation.location_id == Location.id)
-            .filter(location_filter)
+    # An admin sees every location, so the rows are every institution that has
+    # pending series and ``other`` is what belongs to no institution at all.
+    if is_admin:
+        user_inst_ids = [i for (i,) in ct_session.query(
+            distinct(location_institutions.c.institution_id)).all()]
+
+    institutions = []
+    other = total
+    if user_inst_ids:
+        per_inst = (
+            ct_session.query(
+                location_institutions.c.institution_id,
+                func.count(distinct(Observation.id)),
+            )
+            .join(Observation,
+                  Observation.location_id == location_institutions.c.location_id)
+            .filter(Observation.id.in_(select(obs_ids.c.id)))
+            .filter(location_institutions.c.institution_id.in_(user_inst_ids))
+            .group_by(location_institutions.c.institution_id)
+            .all()
         )
+        counts = {inst_id: n for inst_id, n in per_inst if n}
+        if counts:
+            names = {i.id: i.label('uk') for i in
+                     Institution.query.filter(Institution.id.in_(counts)).all()}
+            institutions = sorted(
+                ((names.get(i, f'#{i}'), n) for i, n in counts.items()),
+                key=lambda row: (-row[1], row[0]),
+            )
 
-    return query.count()
+        own_location_ids = select(location_institutions.c.location_id).where(
+            location_institutions.c.institution_id.in_(user_inst_ids))
+        other = (
+            ct_session.query(func.count(distinct(Observation.id)))
+            .filter(Observation.id.in_(select(obs_ids.c.id)))
+            .filter(Observation.location_id.notin_(own_location_ids))
+            .scalar()
+        ) or 0
+
+    return {
+        'total': total,
+        'institutions': institutions,
+        'other': other,
+        'is_admin': is_admin,
+    }
 
 
-def _send_reminder_email(user, count):
+def _breakdown_lines(breakdown):
+    """Text rows of the per-source table in the letter."""
+    lines = [f"  {name}: {n}" for name, n in breakdown['institutions']]
+    if breakdown['other']:
+        label = ('Локації без установи'
+                 if breakdown.get('is_admin') else 'Публічні локації')
+        lines.append(f"  {label}: {breakdown['other']}")
+    lines.append(f"  Всього: {breakdown['total']}")
+    if sum(n for _, n in breakdown['institutions']) + breakdown['other'] \
+            > breakdown['total']:
+        lines.append("  (деякі локації належать кільком установам, тому вони "
+                     "враховані в кількох рядках, а у «Всього» лише раз)")
+    return lines
+
+
+def _send_reminder_email(user, count, breakdown=None):
     site_url = current_app.config.get('SITE_URL', 'http://localhost:5000')
     identify_url = f"{site_url}/uk/camera-traps/identify"
     profile_url = f"{site_url}/uk/profile"
@@ -143,10 +227,16 @@ def _send_reminder_email(user, count):
     # The opt-out instructions are spelled out click by click on purpose: there
     # is no one-click unsubscribe link (that would need a signed token and a
     # public route), so the letter has to be enough to find the checkbox.
+    if breakdown:
+        table = "\n".join(_breakdown_lines(breakdown))
+        intro = (f"У системі фотопасток є {count} {series_word} фотографій, "
+                 f"що очікують на вашу ідентифікацію:\n\n{table}\n")
+    else:
+        intro = (f"У системі фотопасток є {count} {series_word} фотографій, "
+                 f"що очікують на вашу ідентифікацію.\n")
     msg.body = f"""Вітаю, {name}!
 
-У системі фотопасток є {count} {series_word} фотографій, що очікують на вашу ідентифікацію.
-
+{intro}
 Перейдіть за посиланням, щоб розпочати:
 {identify_url}
 
