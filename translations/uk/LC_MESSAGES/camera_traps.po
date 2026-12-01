@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-01 18:17+0200\n"
+"POT-Creation-Date: 2026-12-01 21:51+0200\n"
 "PO-Revision-Date: 2026-06-11 00:00+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uk\n"
@@ -100,7 +100,7 @@ msgid "Файл не містить придатного полігона (%(e)s
 msgstr ""
 
 #: app/camera_traps/report_routes.py:215
-#: app/camera_traps/templates/ct_report.html:87
+#: app/camera_traps/templates/ct_report.html:88
 msgid ""
 "На цьому сервері не встановлено пакет python-docx, тому звіт сформувати "
 "не можна."
@@ -2480,7 +2480,7 @@ msgid "Місяць"
 msgstr ""
 
 #: app/camera_traps/templates/contributors.html:102
-#: app/camera_traps/templates/ct_report.html:53
+#: app/camera_traps/templates/ct_report.html:54
 #: app/camera_traps/templates/data_quality.html:96
 #: app/camera_traps/templates/institution_stats.html:99
 #: app/camera_traps/templates/manage_deployments.html:196
@@ -2782,119 +2782,119 @@ msgid "не працювала"
 msgstr ""
 
 #: app/camera_traps/templates/ct_report.html:3
-#: app/camera_traps/templates/ct_report.html:35
+#: app/camera_traps/templates/ct_report.html:36
 msgid "Звіт для завантаження"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:36
+#: app/camera_traps/templates/ct_report.html:37
 msgid ""
 "Зведення даних фотопасток установи за рік або довільний період: зусилля, "
 "видовий склад, види Червоної книги, карти, сезонна й добова активність. "
 "Звіт формується у форматі DOCX як чернетка для подальшого редагування."
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:43
+#: app/camera_traps/templates/ct_report.html:44
 #: app/camera_traps/templates/data_quality.html:96
 #: app/camera_traps/templates/institution_stats.html:74
 #: app/camera_traps/templates/upload_video.html:101
 msgid "Установа"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:52
+#: app/camera_traps/templates/ct_report.html:53
 #: app/camera_traps/templates/manage_deployments.html:248
 msgid "Період"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:57
+#: app/camera_traps/templates/ct_report.html:58
 msgid "Довільні дати"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:65
+#: app/camera_traps/templates/ct_report.html:66
 msgid "Межі території"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:67
+#: app/camera_traps/templates/ct_report.html:68
 msgid "Вибрати зі списку"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:70
+#: app/camera_traps/templates/ct_report.html:71
 msgid "Немає в списку? Знайдіть у реєстрі ПЗФ (ДЗК, менш точні межі):"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:71
+#: app/camera_traps/templates/ct_report.html:72
 msgid "Назва території"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:75
+#: app/camera_traps/templates/ct_report.html:76
 msgid "Завантажити KML/KMZ"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:78
+#: app/camera_traps/templates/ct_report.html:79
 #, python-format
 msgid ""
 "Полігон меж у координатах WGS84, до %(n)s МБ. Використовується лише для "
 "цього звіту."
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:80
+#: app/camera_traps/templates/ct_report.html:81
 msgid "Без меж (карти за локаціями)"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:82
+#: app/camera_traps/templates/ct_report.html:83
 msgid "База меж територій на цьому сервері недоступна, тому список вимкнено."
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:89
+#: app/camera_traps/templates/ct_report.html:90
 msgid "Сформувати звіт"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:96
+#: app/camera_traps/templates/ct_report.html:97
 msgid ""
 "Прев'ю: межі території (зелені) і локації установи (сині). Карти у звіті "
 "центруються на межах."
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:109
+#: app/camera_traps/templates/ct_report.html:110
 msgid "рекомендовано"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:110
+#: app/camera_traps/templates/ct_report.html:111
 msgid "Пошук…"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:111
+#: app/camera_traps/templates/ct_report.html:112
 msgid "Нічого не знайдено."
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:112
+#: app/camera_traps/templates/ct_report.html:113
 msgid "Для цієї установи ще немає даних."
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:113
+#: app/camera_traps/templates/ct_report.html:114
 msgid "Звіт формується…"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:114
+#: app/camera_traps/templates/ct_report.html:115
 msgid "Готово. Завантаження почалося."
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:115
+#: app/camera_traps/templates/ct_report.html:116
 msgid "Завантажити ще раз"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:116
+#: app/camera_traps/templates/ct_report.html:117
 msgid "Не вдалося сформувати звіт:"
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:117
+#: app/camera_traps/templates/ct_report.html:118
 msgid "Виберіть файл KML або KMZ."
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:118
+#: app/camera_traps/templates/ct_report.html:119
 msgid "Вкажіть обидві дати."
 msgstr ""
 
-#: app/camera_traps/templates/ct_report.html:119
+#: app/camera_traps/templates/ct_report.html:120
 msgid "ДЗК"
 msgstr ""
 
