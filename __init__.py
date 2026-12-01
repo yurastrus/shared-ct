@@ -26,4 +26,5 @@ from . import routes
 from . import gap_routes
 from . import species_admin  # noqa: E402,F401  (admin species editor)
 from . import weights_routes  # noqa: E402,F401  (admin: verifier weights)
+from . import report_routes  # noqa: E402,F401  (downloadable DOCX report, Beta)
 from .database import init_ct_database

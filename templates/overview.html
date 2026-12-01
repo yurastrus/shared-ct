@@ -60,6 +60,15 @@
             </a>
             {% endif %}
 
+            {# Admin only for now; follows REPORT_MIN_ROLE in report_routes.py. #}
+            {% if current_user.is_authenticated and current_user.has_role('admin') %}
+            <a class="hub-card" href="{{ url_for('camera_traps.report_page', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">📄</span>
+                <span class="hub-card__title">{{ _('Звіт') }} <small>Beta</small></span>
+                <span class="hub-card__desc">{{ _('Звіт установи за рік чи період у DOCX: таблиці, графіки, карти.') }}</span>
+            </a>
+            {% endif %}
+
             <a class="hub-card" href="{{ url_for('camera_traps.gallery', lang_code=g.lang_code) }}">
                 <span class="hub-card__icon">🖼️</span>
                 <span class="hub-card__title">{{ _('Галерея') }}</span>

@@ -314,6 +314,26 @@ This repository is used as a Git submodule inside [biomon](https://github.com/yu
 
 For full installation steps, environment variable reference, and deployment instructions, see the [biomon README](https://github.com/yurastrus/biomon#readme).
 
+## Downloadable report (Beta, since 2026-12-01)
+
+`/<lang>/camera-traps/report` builds a DOCX for one institution and a year or
+any dates: overview and counting rules, effort map and table, species table
+with Red Data Book of Ukraine status, RDBU table, one map per main species,
+seasonal and diel charts. Admin only for now (`REPORT_MIN_ROLE` in
+`report_routes.py`); below admin the institutions offered are those the user
+manages (`access.manage_institution_ids`).
+
+- `report_kit.py`: territory boundaries from the host's `geodata` database
+  (optional; partner layers first, then the DZK register by name), KML/KMZ
+  upload (one report only), maps on OSM tiles fetched by the server (cache in
+  `instance/report_tiles`, white background offline, `REPORT_BASEMAP=False`
+  turns tiles off), DOCX writer, file-based job store (`instance/ct_reports`).
+- `report_ct.py`: numbers from `gap_analysis.fetch_gap_data` (record =
+  species-location-day of verified series, consensus species; camera-day by
+  the coverage-calendar rule), so they agree with the gap-analysis page.
+- The PAM module has its own independent copy (`shared-pam report_kit.py`).
+- Needs `python-docx`, `matplotlib`, `shapely`, `Pillow`, `requests`.
+
 ## License: GNU AGPL-3.0
 
 Copyright (C) 2025–2026 Iurii Strus.
