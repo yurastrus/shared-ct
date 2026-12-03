@@ -57,7 +57,7 @@ T = {
         'generated': 'Згенеровано {date} на платформі biomon. Чернетка: числа обчислено автоматично, тлумачення додає автор.',
         'territory': 'Територія: {name}',
         'no_boundary': 'Межі території не задано; карти центровано за локаціями.',
-        'h_summary': '1. Загальні відомості',
+        'h_summary': 'Загальні відомості',
         'h_rules': 'Як рахувалися дані',
         'rules': [
             'Реєстрація: один вид на одній локації за одну календарну добу. Кілька серій однієї тварини за день дають одну реєстрацію.',
@@ -79,32 +79,32 @@ T = {
             ('n_redbook', 'Видів Червоної книги України (2021)'),
         ],
         'pending_note': 'Неперевірені серії становлять {share:.0f}% усіх серій періоду: поки їх не переглянуто, кількість реєстрацій занижена.',
-        'h_effort': '2. Зусилля',
+        'h_effort': 'Зусилля',
         'effort_map': 'Локації фотопасток. Розмір кружка пропорційний кількості камеро-діб.',
         'effort_table': 'Зусилля і реєстрації по локаціях',
         'effort_cols': ['Локація', 'Широта', 'Довгота', 'Перша доба', 'Остання доба', 'Камеро-діб', 'Реєстрацій', 'Видів'],
         'effort_month': 'Камеро-доби по місяцях',
         'camera_days_axis': 'Камеро-діб',
-        'h_species': '3. Видовий склад',
+        'h_species': 'Видовий склад',
         'species_table': 'Види, зареєстровані фотопастками',
         'species_cols': ['№', 'Вид', 'Латинська назва', 'ЧКУ', 'Реєстрацій', 'Локацій', 'На 100 камеро-діб'],
         'cat': {'mammals': 'Ссавці', 'birds': 'Птахи', 'other': 'Інші'},
         'top_chart': 'Найчастіше зареєстровані види',
         'records_axis': 'Реєстрацій',
         'no_records': 'За обраний період перевірених реєстрацій немає.',
-        'h_redbook': '4. Види Червоної книги України',
+        'h_redbook': 'Види Червоної книги України',
         'redbook_none': 'Видів Червоної книги України серед реєстрацій немає.',
         'redbook_table': 'Види Червоної книги України (наказ Мінприроди №29 від 19.01.2021)',
         'redbook_cols': ['Вид', 'Латинська назва', 'Категорія', 'Реєстрацій', 'Локацій', 'Перша', 'Остання'],
-        'h_maps': '5. Поширення видів',
+        'h_maps': 'Поширення видів',
         'maps_intro': 'Карти для {n} найчастіше зареєстрованих видів і всіх видів Червоної книги. Сірі кружки: локації без реєстрацій виду.',
         'species_map': '{name} ({latin}): реєстрації по локаціях',
         'legend_with': 'реєстрації виду',
         'legend_without': 'локація без реєстрацій',
-        'h_season': '6. Сезонна динаміка',
+        'h_season': 'Сезонна динаміка',
         'season_chart': 'Реєстрації на 100 камеро-діб по місяцях',
         'rate_axis': 'На 100 камеро-діб',
-        'h_diel': '7. Добова активність',
+        'h_diel': 'Добова активність',
         'diel_chart': 'Розподіл перевірених серій за годиною доби (час камери)',
         'series_axis': 'Серій',
         'hour_axis': 'Година',
@@ -119,7 +119,7 @@ T = {
         'generated': 'Generated {date} on the biomon platform. Draft: numbers are computed automatically; interpretation is the author\'s.',
         'territory': 'Territory: {name}',
         'no_boundary': 'No territory boundary given; maps are centred on the locations.',
-        'h_summary': '1. Overview',
+        'h_summary': 'Overview',
         'h_rules': 'How the data were counted',
         'rules': [
             'Record: one species at one location on one calendar day. Several series of the same animal on a day make one record.',
@@ -141,32 +141,32 @@ T = {
             ('n_redbook', 'Red Data Book of Ukraine (2021) species'),
         ],
         'pending_note': 'Unverified series are {share:.0f}% of all series of the period: until they are reviewed, record counts are too low.',
-        'h_effort': '2. Effort',
+        'h_effort': 'Effort',
         'effort_map': 'Camera-trap locations. Circle size is proportional to camera-days.',
         'effort_table': 'Effort and records per location',
         'effort_cols': ['Location', 'Latitude', 'Longitude', 'First day', 'Last day', 'Camera-days', 'Records', 'Species'],
         'effort_month': 'Camera-days per month',
         'camera_days_axis': 'Camera-days',
-        'h_species': '3. Species',
+        'h_species': 'Species',
         'species_table': 'Species recorded by camera traps',
         'species_cols': ['No.', 'Species', 'Scientific name', 'RDBU', 'Records', 'Locations', 'Per 100 camera-days'],
         'cat': {'mammals': 'Mammals', 'birds': 'Birds', 'other': 'Other'},
         'top_chart': 'Most recorded species',
         'records_axis': 'Records',
         'no_records': 'No verified records in the selected period.',
-        'h_redbook': '4. Red Data Book of Ukraine species',
+        'h_redbook': 'Red Data Book of Ukraine species',
         'redbook_none': 'No Red Data Book of Ukraine species among the records.',
         'redbook_table': 'Red Data Book of Ukraine species (Ministry order No. 29 of 19.01.2021)',
         'redbook_cols': ['Species', 'Scientific name', 'Category', 'Records', 'Locations', 'First', 'Last'],
-        'h_maps': '5. Species distribution',
+        'h_maps': 'Species distribution',
         'maps_intro': 'Maps of the {n} most recorded species and of every Red Data Book species. Grey circles: locations without records of the species.',
         'species_map': '{name} ({latin}): records per location',
         'legend_with': 'records of the species',
         'legend_without': 'location without records',
-        'h_season': '6. Seasonal pattern',
+        'h_season': 'Seasonal pattern',
         'season_chart': 'Records per 100 camera-days by month',
         'rate_axis': 'Per 100 camera-days',
-        'h_diel': '7. Diel activity',
+        'h_diel': 'Diel activity',
         'diel_chart': 'Verified series by hour of day (camera clock)',
         'series_axis': 'Series',
         'hour_axis': 'Hour',
@@ -290,6 +290,7 @@ def summarize(data, meta, diel, n_verified, n_pending):
         species_rows.append({
             'id': sid, 'name_uk': info['name_uk'], 'name_en': info['name_en'],
             'latin': info['scientific'], 'category': m.get('category') or 'other',
+            'class': m.get('class'), 'order': m.get('order'), 'family': m.get('family'),
             'redbook': m.get('redbook'), 'records': n,
             'n_locations': len(locations_of[sid]),
             'rate': (100.0 * n / camera_days) if camera_days else None,
@@ -464,8 +465,18 @@ def _fmt_date(d):
     return d.strftime('%d.%m.%Y') if d else ''
 
 
-def _fmt_rate(v):
-    return '' if v is None else (f'{v:.2f}' if v < 10 else f'{v:.1f}')
+def _fmt_rate(v, lang='uk'):
+    """Rate with the decimal separator of the report language (comma in Ukrainian)."""
+    if v is None:
+        return ''
+    out = f'{v:.2f}' if v < 10 else f'{v:.1f}'
+    return out.replace('.', ',') if lang != 'en' else out
+
+
+def _names_for(w, species):
+    """Latin names in italics, Red Data Book species in red, everywhere in the text."""
+    w.set_names(latin=[r['latin'] for r in species],
+                red=[n for r in species if r['redbook'] for n in (r['latin'], r['name_uk'], r['name_en'])])
 
 
 # ─── Document ─────────────────────────────────────────────────────────────────
@@ -477,6 +488,7 @@ def write_docx(report, path, *, lang, institution_name, start, end, boundary=Non
     t = T[lang]
     progress = progress or (lambda *a, **k: None)
     w = rk.DocxWriter(table_word=t['table_word'], figure_word=t['figure_word'])
+    _names_for(w, report['species'])
     facts = dict(report['facts'])
     points = [(r['lon'], r['lat']) for r in report['locations']]
     inside = rk.points_inside(boundary, points)
@@ -487,13 +499,13 @@ def write_docx(report, path, *, lang, institution_name, start, end, boundary=Non
     subtitle.append(t['territory'].format(name=boundary_name) if boundary is not None and boundary_name
                     else ('' if boundary is not None else t['no_boundary']))
     w.title(t['title'], [s for s in subtitle if s])
-    w.para(t['generated'].format(date=date.today().strftime('%d.%m.%Y')), italic=True, size=9)
+    w.para(t['generated'].format(date=date.today().strftime('%d.%m.%Y')), italic=True, size=11)
 
     # 1. Overview
     w.heading(t['h_summary'])
     w.table(t['h_summary'].split('. ', 1)[-1], None,
             [(label, facts[key]) for key, label in t['facts'] if key in facts],
-            col_widths_cm=[11, 4], font_size=10)
+            col_widths_cm=[11, 4])
     total_series = facts['n_series_verified'] + facts['n_series_pending']
     if total_series and facts['n_series_pending'] / total_series >= 0.01:
         w.para(t['pending_note'].format(share=100.0 * facts['n_series_pending'] / total_series))
@@ -514,7 +526,7 @@ def write_docx(report, path, *, lang, institution_name, start, end, boundary=Non
         (r['name'], f"{r['lat']:.5f}", f"{r['lon']:.5f}", _fmt_date(r['first']), _fmt_date(r['last']),
          r['camera_days'], r['records'], r['n_species'])
         for r in report['locations']
-    ], col_widths_cm=[4.2, 1.7, 1.7, 2.0, 2.0, 1.6, 1.6, 1.2], font_size=8)
+    ], col_widths_cm=[4.2, 1.7, 1.7, 2.0, 2.0, 1.6, 1.6, 1.2], font_size=9)
     months = month_keys(start, end)
     multi = len({y for y, _m in months}) > 1
     w.figure(bar_chart([month_label(k, lang, multi) for k in months],
@@ -527,19 +539,23 @@ def write_docx(report, path, *, lang, institution_name, start, end, boundary=Non
     if not species:
         w.para(t['no_records'])
     else:
-        rows, n = [], 0
+        rows, n, groups, reds = [], 0, [], []
         for cat in CATEGORY_ORDER + tuple(sorted({r['category'] for r in species} - set(CATEGORY_ORDER))):
-            group = [r for r in species if r['category'] == cat]
+            group = sorted((r for r in species if r['category'] == cat), key=rk.systematic_key)
             if not group:
                 continue
+            groups.append(len(rows))
             rows.append(('', t['cat'].get(cat, cat), '', '', '', '', ''))
             for r in group:
                 n += 1
+                if r['redbook']:
+                    reds.append(len(rows))
                 rows.append((n, species_label(r, lang), r['latin'],
                              REDBOOK_LABELS[lang].get(r['redbook'], '') if r['redbook'] else '',
-                             r['records'], r['n_locations'], _fmt_rate(r['rate'])))
+                             r['records'], r['n_locations'], _fmt_rate(r['rate'], lang)))
         w.table(t['species_table'], t['species_cols'], rows,
-                col_widths_cm=[0.9, 4.2, 4.2, 2.2, 1.7, 1.5, 2.0], font_size=8)
+                col_widths_cm=[0.9, 4.2, 4.2, 2.2, 1.7, 1.5, 2.0], font_size=10,
+                group_rows=groups, red_rows=reds, name_cols=(1, 2))
         top = species[:TOP_CHART_SPECIES]
         w.figure(bar_chart([species_label(r, lang) for r in top], [r['records'] for r in top],
                            t['records_axis']), t['top_chart'])
@@ -554,8 +570,9 @@ def write_docx(report, path, *, lang, institution_name, start, end, boundary=Non
         w.table(t['redbook_table'], t['redbook_cols'], [
             (species_label(r, lang), r['latin'], REDBOOK_LABELS[lang].get(r['redbook'], r['redbook']),
              r['records'], r['n_locations'], _fmt_date(r['first']), _fmt_date(r['last']))
-            for r in red
-        ], col_widths_cm=[3.6, 3.8, 2.4, 1.7, 1.5, 2.0, 2.0], font_size=8)
+            for r in sorted(red, key=rk.systematic_key)
+        ], col_widths_cm=[3.6, 3.8, 2.4, 1.7, 1.5, 2.0, 2.0], font_size=10,
+            red_rows=range(len(red)), name_cols=(0, 1))
 
     # 5. Maps per species
     if species:
