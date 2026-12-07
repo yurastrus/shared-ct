@@ -366,6 +366,16 @@ moved exactly `BLUR_DISTANCE_M` (100 m) in a random direction. Logic in
 declares the columns), then this submodule → pointers in biomon and myproject.
 Until myproject has the code it still shows exact points.
 
+### Photos linked by id (since 2026-12-07)
+
+Stored files are named `<lat>_<lon>_<time>_<batch>_NN.JPG` (unchanged, also
+for new uploads), so a URL with that name gives the exact point away. Pages and
+JSON link photos as `/<lang>/camera-traps/photo-file/<id>/<thumb|raw>`
+(`photo_thumb_url`, `photo_raw_url` in routes.py; same visibility check, raw
+falls back to the thumbnail). The by-name routes `/thumbnails/<name>` and
+`/photos/raw/<name>` answer only admins and managers (404 for everyone else).
+Never put `system_filename` into a template or a JSON response.
+
 ## License: GNU AGPL-3.0
 
 Copyright (C) 2025–2026 Iurii Strus.

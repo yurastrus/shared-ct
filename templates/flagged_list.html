@@ -18,9 +18,9 @@
     <div class="flagged-grid">
         {% for it in items %}
         <div class="flagged-card">
-            {% if it.thumb %}
+            {% if it.thumb_id %}
             <img class="flagged-thumb"
-                 src="{{ url_for('camera_traps.serve_thumbnail', lang_code=g.lang_code, filename=it.thumb) }}"
+                 src="{{ url_for('camera_traps.serve_photo_file', lang_code=g.lang_code, photo_id=it.thumb_id, kind='thumb') }}"
                  alt="{{ _('Прев’ю серії') }}">
             {% else %}
             <div class="flagged-thumb flagged-thumb--empty">—</div>

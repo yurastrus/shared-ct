@@ -28,7 +28,7 @@
                 </div>
                 
                 <img id="photo-img"
-                    src="{{ url_for('camera_traps.serve_raw_photo', filename=photo.system_filename, lang_code=g.lang_code) }}" 
+                    src="{{ url_for('camera_traps.serve_photo_file', photo_id=photo.id, kind='raw', lang_code=g.lang_code) }}" 
                     class="photo-viewer-img"
                     style="display:none"
                     alt="{{ _('Фото #') }}{{ photo.id }}">

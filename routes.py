@@ -306,7 +306,7 @@ def admin_flagged_list(lang_code):
                 'series_start_time': obs.series_start_time,
                 'flag_note': note,
                 'flag_author': author,
-                'thumb': first_photo.system_filename if first_photo else None,
+                'thumb_id': first_photo.id if first_photo else None,
             })
         return render_template('flagged_list.html', items=items)
     finally:
@@ -4861,13 +4861,9 @@ def next_observation_for_identification(lang_code):
             for i, photo in enumerate(photos_sorted):
                 photos_data.append({
                     'id': photo.id,
-                    'thumbnail_url': url_for('camera_traps.serve_thumbnail',
-                                            lang_code=g.lang_code,
-                                            filename=photo.system_filename,
-                                            _external=True),
+                    'thumbnail_url': photo_thumb_url(photo.id, _external=True),
                     'captured_at': photo.captured_at.strftime('%d.%m.%Y %H:%M:%S'),
                     'debug_index': i,
-                    'debug_filename': photo.system_filename
                 })
             response_data = {
                 'observation_id': observation.id,
@@ -5055,19 +5051,15 @@ def next_observation_for_identification(lang_code):
         for i, photo in enumerate(photos_sorted):
             photos_data.append({
                 'id': photo.id,
-                'thumbnail_url': url_for('camera_traps.serve_thumbnail', 
-                                        lang_code=g.lang_code, 
-                                        filename=photo.system_filename, 
-                                        _external=True),
+                'thumbnail_url': photo_thumb_url(photo.id, _external=True),
                 'captured_at': photo.captured_at.strftime('%d.%m.%Y %H:%M:%S'),
                 'debug_index': i,
-                'debug_filename': photo.system_filename
             })   
 
         # Debug logging
         current_app.logger.info(f"Photos order for observation {observation.id}:")
         for i, photo_info in enumerate(photos_data):
-            current_app.logger.info(f"  Index {i}: {photo_info['debug_filename']} - {photo_info['captured_at']}")   
+            current_app.logger.info(f"  Index {i}: photo {photo_info['id']} - {photo_info['captured_at']}")   
         
         existing_identifications = []
         if review_mode:
@@ -5318,8 +5310,58 @@ def _authorize_ct_photo_or_404(system_filename):
         abort(404)
 
 
+# ── Photo files by id (since 2026-12-07) ─────────────────────────────────────
+# A stored file is named <lat>_<lon>_<time>_<batch>_NN.JPG, so a URL carrying
+# that name shows the camera's exact position to anyone who sees the photo
+# (coord_privacy.py hides the point everywhere else). Pages and JSON therefore
+# link photos by id; the name stays on disk and in photos.system_filename.
+# The by-name routes below answer only admins and managers (who see exact
+# points anyway); for everyone else they 404 like an unknown file.
+
+def photo_thumb_url(photo_id, **kwargs):
+    return url_for('camera_traps.serve_photo_file', lang_code=g.lang_code,
+                   photo_id=photo_id, kind='thumb', **kwargs)
+
+
+def photo_raw_url(photo_id, **kwargs):
+    return url_for('camera_traps.serve_photo_file', lang_code=g.lang_code,
+                   photo_id=photo_id, kind='raw', **kwargs)
+
+
+@camera_traps_bp.route('/photo-file/<int:photo_id>/<any(thumb, raw):kind>')
+def serve_photo_file(lang_code, photo_id, kind):
+    ct_session = get_ct_session()
+    try:
+        filename = ct_session.query(Photo.system_filename).filter(Photo.id == photo_id).scalar()
+    finally:
+        close_ct_session()
+    if not filename:
+        abort(404)
+    _authorize_ct_photo_or_404(filename)
+    return _send_photo_file(filename, kind)
+
+
+def _send_photo_file(filename, kind):
+    config = current_app.config['CAMERA_TRAP_CONFIG']
+    thumb_dir = os.path.join(config['UPLOAD_PATH'], 'pending_photos', 'thumbnails')
+    if kind == 'thumb':
+        return send_from_directory(thumb_dir, filename)
+    raw_dir = os.path.join(config['UPLOAD_PATH'], 'pending_photos', 'raw')
+    # The original may be deleted already (archive); fall back to the thumbnail.
+    # send_from_directory 404s if that is missing too.
+    if os.path.exists(os.path.join(raw_dir, filename)):
+        return send_from_directory(raw_dir, filename)
+    return send_from_directory(thumb_dir, filename)
+
+
+def _by_name_allowed_or_404():
+    if not ct_access.manages_any(current_user):
+        abort(404)
+
+
 @camera_traps_bp.route('/thumbnails/<path:filename>')
 def serve_thumbnail(lang_code, filename):
+    _by_name_allowed_or_404()
     _authorize_ct_photo_or_404(filename)
     config = current_app.config['CAMERA_TRAP_CONFIG']
     thumbnail_dir = os.path.join(config['UPLOAD_PATH'], 'pending_photos', 'thumbnails')
@@ -5327,6 +5369,7 @@ def serve_thumbnail(lang_code, filename):
 
 @camera_traps_bp.route('/photos/raw/<path:filename>')
 def serve_raw_photo(lang_code, filename):
+    _by_name_allowed_or_404()
     _authorize_ct_photo_or_404(filename)
     config = current_app.config['CAMERA_TRAP_CONFIG']
     raw_dir = os.path.join(config['UPLOAD_PATH'], 'pending_photos', 'raw')
@@ -5727,14 +5770,8 @@ def get_gallery_photos(lang_code):
 
             photo_data = {
                 'id': photo.id,
-                'thumbnail_url': url_for('camera_traps.serve_thumbnail',
-                                       lang_code=g.lang_code,
-                                       filename=photo.system_filename,
-                                       _external=True),
-                'raw_url': url_for('camera_traps.serve_raw_photo',
-                                 lang_code=g.lang_code,
-                                 filename=photo.system_filename,
-                                 _external=True),
+                'thumbnail_url': photo_thumb_url(photo.id, _external=True),
+                'raw_url': photo_raw_url(photo.id, _external=True),
                 'captured_at': photo.captured_at.strftime('%d.%m.%Y %H:%M:%S'),
                 'location_name': photo.observation.location.name,
                 'rights_holder': cached_rights(photo.observation.location_id),
