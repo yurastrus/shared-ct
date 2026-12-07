@@ -11,6 +11,7 @@ Exports:
     get_active_model()     — which classifier is currently active
 """
 
+import logging
 from typing import Optional
 
 from flask import current_app
@@ -692,12 +693,104 @@ def get_observation_ai_prediction(
                 name = srow.common_name_ua or srow.common_name_en
             label = name or srow.scientific_name or label
 
+    try:
+        boxes = get_observation_ai_boxes(observation_id, row.model_id, lang_code)
+    except Exception:  # the boxes are a viewing aid: never cost the hint itself
+        # Module logger, not current_app: callable outside an app context.
+        logging.getLogger(__name__).exception(
+            f"AI: cannot load boxes for obs {observation_id}")
+        boxes = {}
+
     return {
         'species_id':    species_id,
         'species_label': label,
         'score':         row.prediction_score,
         'animal_count':  max_count if max_count is not None else row.animal_count,
+        'boxes':         boxes,
     }
+
+
+#: DeepFaune label for a frame whose class score is under its threshold.
+AI_UNDEFINED_LABEL = 'undefined'
+
+
+def _ai_box_coords(bbox):
+    """(x1, y1, x2, y2) of a stored bbox_json, or None when there is no box.
+
+    DeepFaune writes the best detector box in pixels of the file it classified
+    (the 960 px thumbnail in practice), and (0, 0, 0, 0) when it found nothing:
+    those, and anything malformed or degenerate, are not boxes.
+    """
+    if not isinstance(bbox, dict):
+        return None
+    try:
+        x1, y1, x2, y2 = (float(bbox[k]) for k in ('x1', 'y1', 'x2', 'y2'))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not (x2 > x1 and y2 > y1) or min(x1, y1) < 0:
+        return None
+    return x1, y1, x2, y2
+
+
+def ai_boxes_from_rows(rows, names):
+    """Boxes to draw on /identify, keyed by photo id (as a string, for JSON).
+
+    ``rows``: predictions of one model, each with photo_id, bbox_json,
+    base_label, base_score, top1_label. ``names``: raw label → display name.
+    The caption is the per-photo classifier answer and its score (the box is
+    one frame, so the series answer would be the wrong thing to print on it);
+    below the threshold DeepFaune says 'undefined', then its top-1 is shown.
+    """
+    out = {}
+    for r in rows:
+        coords = _ai_box_coords(r.bbox_json)
+        if coords is None:
+            continue
+        label = r.base_label
+        if not label or label == AI_UNDEFINED_LABEL:
+            label = r.top1_label or label
+        out[str(r.photo_id)] = {
+            'x1': coords[0], 'y1': coords[1], 'x2': coords[2], 'y2': coords[3],
+            'label': names.get(label.strip().lower(), label) if label else None,
+            'score': r.base_score,
+        }
+    return out
+
+
+def get_observation_ai_boxes(observation_id: int, model_id: int,
+                             lang_code: str = 'uk') -> dict:
+    """Detector boxes of one series from one model (the winning one), see ai_boxes_from_rows."""
+    from sqlalchemy import bindparam
+    from .models import AIPrediction
+
+    sess = get_ct_session()
+    rows = (sess.query(AIPrediction.photo_id, AIPrediction.bbox_json,
+                       AIPrediction.base_label, AIPrediction.base_score,
+                       AIPrediction.top1_label)
+            .filter(AIPrediction.observation_id == observation_id,
+                    AIPrediction.model_id == model_id,
+                    AIPrediction.bbox_json.isnot(None))
+            .all())
+    rows = [r for r in rows if _ai_box_coords(r.bbox_json) is not None]
+    if not rows:
+        return {}
+
+    labels = sorted({l.strip().lower() for r in rows
+                     for l in (r.base_label, r.top1_label) if l})
+    names = {}
+    if labels:
+        stmt = text("""
+            SELECT m.label, s.common_name_ua, s.common_name_en, s.scientific_name
+            FROM ai_label_map m JOIN species s ON s.id = m.species_id
+            WHERE m.label IN :labels
+        """).bindparams(bindparam('labels', expanding=True))
+        for m in sess.execute(stmt, {'labels': labels}):
+            if lang_code == 'en':
+                name = m.common_name_en or m.common_name_ua
+            else:
+                name = m.common_name_ua or m.common_name_en
+            names[m.label] = name or m.scientific_name or m.label
+    return ai_boxes_from_rows(rows, names)
 
 
 #: Group filters offered on /identify alongside the individual species.

@@ -149,6 +149,8 @@
                         <button type="button" id="prev-btn" class="nav-arrow">&lt;</button>
                         <img id="photo-display" src="" alt="{{ _('Фото для ідентифікації') }}"
                              draggable="false" style="-webkit-user-select: none; user-select: none;">
+                        <!-- AI detector box over the shown frame (toggle "Рамки ШІ") -->
+                        <div id="ai-box-layer" class="ai-box-layer" aria-hidden="true" hidden></div>
                         <button type="button" id="next-btn" class="nav-arrow">&gt;</button>
                         
                         <!-- Open-in-full-size button -->
@@ -169,6 +171,11 @@
                             <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer; user-select:none;">
                                 <input type="checkbox" id="autoplay-toggle-input" class="form-check-input" style="margin:0;">
                                 🎞 {{ _('Автопрокрутка') }}
+                            </label>
+                            <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer; user-select:none;"
+                                   title="{{ _('Рамка, яку знайшов детектор DeepFaune, і впевненість класифікатора для цього кадру (запам’ятовується в цьому браузері)') }}">
+                                <input type="checkbox" id="ai-boxes-toggle-input" class="form-check-input" style="margin:0;">
+                                ▭ {{ _('Рамки ШІ') }}
                             </label>
                             <span style="display:flex; align-items:center; gap:6px;">
                                 {{ _('Швидкість') }}:
@@ -895,7 +902,70 @@ $(document).ready(function() {
 
         prevBtn.toggle(currentPhotoIndex > 0);
         nextBtn.toggle(currentPhotoIndex < photoCount - 1);
+        drawAIBox();
     }
+
+    // ── Рамки ШІ: найкраща рамка детектора DeepFaune на кадрі ────────────────
+    // Координати в пікселях того файлу, який класифікував воркер (мініатюра
+    // 960 px), тому переводяться в частки від natural-розміру показаної
+    // мініатюри. Підпис: вид і впевненість класифікатора для цього кадру.
+    // Нульові рамки (порожній кадр) сервер не віддає.
+    let aiBoxesOn = localStorage.getItem('ct-ai-boxes') === '1';
+    const aiBoxLayer = $('#ai-box-layer');
+
+    function drawAIBox() {
+        aiBoxLayer.empty().prop('hidden', true);
+        if (!aiBoxesOn || !currentObservation || !currentObservation.photos) return;
+        const photo = currentObservation.photos[currentPhotoIndex];
+        const boxes = currentObservation.ai_prediction && currentObservation.ai_prediction.boxes;
+        const box = photo && boxes ? boxes[String(photo.id)] : null;
+        const el = photoDisplay[0];
+        if (!box || !el.complete) return;  // 'load' draws it once the frame is in
+        const nw = el.naturalWidth, nh = el.naturalHeight;
+        if (!nw || !nh) return;
+        // A box outside the thumbnail was measured on another file (a larger
+        // original): drawing it scaled wrong would mislead, so draw nothing.
+        if (box.x2 > nw * 1.02 || box.y2 > nh * 1.02) return;
+
+        // The <img> keeps the column width and object-fit: contain, so the
+        // picture may sit letterboxed inside it: place the layer over the picture.
+        const cw = el.clientWidth, ch = el.clientHeight;
+        const s = Math.min(cw / nw, ch / nh);
+        const dw = nw * s, dh = nh * s;
+        aiBoxLayer.css({
+            left: el.offsetLeft + el.clientLeft + (cw - dw) / 2,
+            top: el.offsetTop + el.clientTop + (ch - dh) / 2,
+            width: dw, height: dh,
+        });
+        const top = box.y1 / nh * 100;
+        const $box = $('<div class="ai-box"></div>').css({
+            left: (box.x1 / nw * 100) + '%',
+            top: top + '%',
+            width: ((box.x2 - box.x1) / nw * 100) + '%',
+            height: ((box.y2 - box.y1) / nh * 100) + '%',
+        });
+        const parts = [];
+        if (box.label) parts.push(box.label);
+        if (box.score != null) parts.push(Math.round(box.score * 100) + '%');
+        if (parts.length) {
+            // No room above a box at the top edge: the caption goes inside.
+            $box.toggleClass('ai-box-label-inside', top < 6);
+            $('<span class="ai-box-label"></span>').text(parts.join(' ')).appendTo($box);
+        }
+        aiBoxLayer.append($box).prop('hidden', false);
+    }
+
+    function setAIBoxes(on) {
+        aiBoxesOn = !!on;
+        localStorage.setItem('ct-ai-boxes', aiBoxesOn ? '1' : '0');
+        $('#ai-boxes-toggle-input').prop('checked', aiBoxesOn);
+        drawAIBox();
+    }
+
+    $('#ai-boxes-toggle-input').prop('checked', aiBoxesOn)
+        .on('change', function() { setAIBoxes($(this).is(':checked')); });
+    photoDisplay.on('load', drawAIBox);
+    $(window).on('resize', drawAIBox);
 
     // ── Автопрокрутка серії (клієнтський «плеєр» на тумбнейлах) ──────────────
     // Тумблер = play/pause (стан у localStorage). Наприкінці серії — луп.
@@ -1184,6 +1254,7 @@ $(document).ready(function() {
                 $('#autoplay-speed').val(autoPlayFps);
                 $('#autoplay-speed-num').val(autoPlayFps);
                 $('#autoplay-toggle-input').prop('checked', autoPlay);
+                $('#ai-boxes-toggle-input').prop('checked', aiBoxesOn);
 
                 // AI prediction: pre-fill species + show badge.
                 applyAIPrediction(data.ai_prediction);

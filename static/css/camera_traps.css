@@ -1793,6 +1793,33 @@ body.dark-theme .select2-container--default .select2-selection--multiple {
 .invert-btn:hover { background-color: rgba(0, 0, 0, 0.9); }
 .invert-btn.active { background-color: rgba(255, 220, 0, 0.85); color: #000; }
 
+/* /identify: DeepFaune detector box over the photo. The layer is placed over
+   the picture itself (not the letterboxed <img> box) by identification.html;
+   clicks pass through to the photo (a click pauses autoplay). */
+.ai-box-layer {
+    position: absolute;
+    pointer-events: none;
+    z-index: 5;
+}
+.ai-box-layer[hidden] { display: none; }
+.ai-box {
+    position: absolute;
+    border: 1px solid #ff2020;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.ai-box-label {
+    position: absolute;
+    left: -1px;
+    bottom: 100%;
+    padding: 0 4px;
+    background: rgba(255, 32, 32, 0.85);
+    color: #fff;
+    font-size: 11px;
+    line-height: 15px;
+    white-space: nowrap;
+}
+.ai-box-label-inside .ai-box-label { top: 0; bottom: auto; left: 0; }
+
 .right-column { display: flex; flex-direction: column; gap: 15px; }
 .action-buttons-container {
     background-color: var(--card-bg);
