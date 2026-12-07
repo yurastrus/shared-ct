@@ -5338,20 +5338,23 @@ def serve_photo_file(lang_code, photo_id, kind):
     if not filename:
         abort(404)
     _authorize_ct_photo_or_404(filename)
-    return _send_photo_file(filename, kind)
+    return _send_photo_file(filename, kind, photo_id)
 
 
-def _send_photo_file(filename, kind):
+def _send_photo_file(filename, kind, photo_id):
     config = current_app.config['CAMERA_TRAP_CONFIG']
     thumb_dir = os.path.join(config['UPLOAD_PATH'], 'pending_photos', 'thumbnails')
+    # Flask puts the file's own name into Content-Disposition, and the browser's
+    # "Save as" offers it: the stored name starts with the exact lat/lon.
+    download_name = f'photo_{photo_id}' + (os.path.splitext(filename)[1].lower() or '.jpg')
     if kind == 'thumb':
-        return send_from_directory(thumb_dir, filename)
+        return send_from_directory(thumb_dir, filename, download_name=download_name)
     raw_dir = os.path.join(config['UPLOAD_PATH'], 'pending_photos', 'raw')
     # The original may be deleted already (archive); fall back to the thumbnail.
     # send_from_directory 404s if that is missing too.
     if os.path.exists(os.path.join(raw_dir, filename)):
-        return send_from_directory(raw_dir, filename)
-    return send_from_directory(thumb_dir, filename)
+        return send_from_directory(raw_dir, filename, download_name=download_name)
+    return send_from_directory(thumb_dir, filename, download_name=download_name)
 
 
 def _by_name_allowed_or_404():
