@@ -36,6 +36,7 @@ from sqlalchemy import text
 
 from . import gap_metrics as gm
 from .consensus import consensus_ctes
+from .coord_privacy import shown
 
 VERIFIED_STATUSES = ('completed', 'archived')
 
@@ -148,15 +149,18 @@ def fetch_gap_data(session, inst_condition, inst_params, start_date=None, end_da
 
     # 1. Locations in scope.
     rows = session.execute(text(f"""
-        SELECT l.id, l.name, l.latitude, l.longitude
+        SELECT l.id, l.name, l.latitude, l.longitude, l.latitude_public, l.longitude_public
         FROM locations l
         WHERE {loc_where}
     """), params).fetchall()
-    for lid, name, lat, lon in rows:
+    for lid, name, lat, lon, lat_pub, lon_pub in rows:
         if lat is None or lon is None:
             continue
         x, y = gm.to_laea(lon, lat)
-        data.locations[lid] = {'name': name, 'lat': float(lat), 'lon': float(lon), 'x': x, 'y': y}
+        # Exact point for every computation; lat_pub/lon_pub only for display
+        # (coord_privacy.py).
+        data.locations[lid] = {'name': name, 'lat': float(lat), 'lon': float(lon), 'x': x, 'y': y,
+                               'lat_pub': lat_pub, 'lon_pub': lon_pub}
     if not data.locations:
         return data
 
@@ -613,16 +617,22 @@ def build_kernel(data, bandwidth_m):
             'home_range_km2': round(gm.home_range_km2(bandwidth_m))}
 
 
-def location_points(data):
-    """Camera locations with their effort and richness, for the point layer."""
+def location_points(data, coords=None):
+    """Camera locations with their effort and richness, for the point layer.
+
+    ``coords`` is a coord_privacy.CoordView deciding who gets the exact point;
+    without one every point is the shifted one.
+    """
     out = []
     for lid, loc in data.locations.items():
+        lat, lon = shown(coords is not None and coords.exact(lid),
+                         loc['lat'], loc['lon'], loc.get('lat_pub'), loc.get('lon_pub'))
         days = data.effort_days.get(lid, set())
         pending = data.pending_days.get(lid, set())
         if not days and not pending:
             continue
         span = days or pending
-        out.append({'id': lid, 'name': loc['name'], 'lat': loc['lat'], 'lon': loc['lon'],
+        out.append({'id': lid, 'name': loc['name'], 'lat': lat, 'lon': lon,
                     'camera_days': len(days), 'pending_days': len(pending),
                     'S_obs': len(data.detections.get(lid, {})),
                     'first': min(span).isoformat(), 'last': max(span).isoformat()})

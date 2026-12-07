@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 from sqlalchemy import Column, Integer, String, DateTime, Date, Time, Boolean, Text, Numeric, Float, ForeignKey, Index, Table, Interval
-from sqlalchemy import CheckConstraint, Computed, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, Computed, FetchedValue, UniqueConstraint, func
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from datetime import datetime
@@ -63,6 +63,12 @@ class Location(CTBase):
     name = Column(String(200), nullable=False)
     latitude = Column(Numeric(10, 5), nullable=False)
     longitude = Column(Numeric(10, 5), nullable=False)
+    # Shifted point shown to people who do not manage the location
+    # (coord_privacy.py). Filled by the ct_db trigger, never by the app.
+    latitude_public = Column(Numeric(10, 5), server_default=FetchedValue(),
+                             server_onupdate=FetchedValue())
+    longitude_public = Column(Numeric(10, 5), server_default=FetchedValue(),
+                              server_onupdate=FetchedValue())
     state_province = Column(String(150))
     description = Column(Text)
     photo_count = Column(Integer, default=0)

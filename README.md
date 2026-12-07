@@ -334,6 +334,38 @@ manages (`access.manage_institution_ids`).
 - The PAM module has its own independent copy (`shared-pam report_kit.py`).
 - Needs `python-docx`, `matplotlib`, `shapely`, `Pillow`, `requests`.
 
+## Blurred location coordinates (since 2026-12-07)
+
+A camera's exact position on a public map invites theft, so every location
+carries a second point, `latitude_public` / `longitude_public`: the true point
+moved exactly `BLUR_DISTANCE_M` (100 m) in a random direction. Logic in
+`coord_privacy.py`.
+
+- **Stored, not drawn per request.** A ct_db trigger
+  (`ct_blur_location_coords`) fills the point on INSERT and draws a new one
+  only when `latitude`/`longitude` change. An edit of the public columns alone
+  is ignored; setting them to NULL makes the trigger draw again. Every write
+  path is covered, myproject included.
+- **Exact** for an admin and for a person who manages an institution the
+  location belongs to (`access.manage_institution_ids`). **Shifted** for
+  everyone else: anonymous visitors, verifiers, managers of other
+  institutions. Public locations are no exception.
+- **Shifted where shown:** dashboard map (`/api/stats/locations`), species
+  distribution map, `/api/location/<id>`, gap-analysis points. Manager pages
+  (upload, locations, deployments, service plan) list managed locations only,
+  so they stay exact. The data download (DwC) is exact: it is limited to the
+  institutions the person may export from.
+- **Analytics stay exact:** grid cells, kernels, distances use the true point;
+  only what reaches the browser is shifted (`CoordView` per request).
+- A missing shifted point falls back to 2 decimals (~1 km), never the exact one.
+- Changing the distance: edit `BLUR_DISTANCE_M`, then
+  `python -m scripts.init_coord_blur --apply --recompute` (in biomon). Anyone
+  who saved the old points can intersect two circles, so change it rarely.
+
+**Deploy:** `scripts.init_coord_blur --apply` BEFORE the code (the model
+declares the columns), then this submodule → pointers in biomon and myproject.
+Until myproject has the code it still shows exact points.
+
 ## License: GNU AGPL-3.0
 
 Copyright (C) 2025–2026 Iurii Strus.

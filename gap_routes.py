@@ -21,6 +21,7 @@ from . import access as ct_access
 from . import gap_analysis as ga
 from . import gap_metrics as gm
 from . import gbif_cache as gc
+from .coord_privacy import CoordView
 from .database import get_ct_engine, get_ct_session, close_ct_session
 from .decorators import role_required
 from .domain import _
@@ -186,7 +187,8 @@ def api_gap_grid(lang_code):
     def produce(ct_session, p):
         data, grid = _gap_grid(ct_session, p)
         return jsonify({'summary': grid['summary'], 'cells': grid['cells'],
-                        'locations': ga.location_points(data)})
+                        'locations': ga.location_points(
+                            data, CoordView(ct_session, current_user))})
     return _json_endpoint('grid', produce)
 
 

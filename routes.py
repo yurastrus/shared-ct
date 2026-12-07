@@ -27,6 +27,7 @@ from .models import CameraTimestampProfile
 from app.models import User, Institution
 from .decorators import role_required
 from . import access as ct_access
+from .coord_privacy import CoordView
 from .data_export import get_ct_occurrence_data, _build_qc_exclusion_cond
 from .daily_analytics import fetch_raw_daily_data, calculate_activity_curve, generate_csv_export, calculate_overlap_matrix
 from .activity_heatmap import fetch_heatmap_data, fetch_date_range
@@ -4029,6 +4030,7 @@ def stats_locations(lang_code):
         # Use inst_condition as-is, without substitution
         query = ct_session.query(
             Location.id, Location.name, Location.latitude, Location.longitude,
+            Location.latitude_public, Location.longitude_public,
             func.count(Photo.id).label('photo_count')
         ).join(Observation, Location.id == Observation.location_id)\
         .join(Photo, Observation.id == Photo.observation_id)\
@@ -4059,7 +4061,13 @@ def stats_locations(lang_code):
             query = query.filter(text(qc_cond))
 
         res = query.group_by(Location.id).all()
-        data = [{'id': l.id, 'name': l.name, 'lat': float(l.latitude), 'lon': float(l.longitude), 'photo_count': l.photo_count} for l in res]
+        coords = CoordView(ct_session, current_user)
+        data = []
+        for l in res:
+            lat, lon = coords.point(l.id, l.latitude, l.longitude,
+                                    l.latitude_public, l.longitude_public)
+            data.append({'id': l.id, 'name': l.name, 'lat': lat, 'lon': lon,
+                         'photo_count': l.photo_count})
         return jsonify(data)
     except Exception as e:
         current_app.logger.error(f"Error in stats_locations: {e}", exc_info=True)
@@ -4681,12 +4689,15 @@ def get_location_details(lang_code, location_id):
             .where(location_institutions.c.location_id == location_id)
         ).fetchall()
         institution_ids = [row.institution_id for row in inst_rows]
+        lat, lon = CoordView(ct_session, current_user).point(
+            location.id, location.latitude, location.longitude,
+            location.latitude_public, location.longitude_public)
 
         return jsonify({
             'id': location.id,
             'name': location.name,
-            'latitude': float(location.latitude),
-            'longitude': float(location.longitude),
+            'latitude': lat,
+            'longitude': lon,
             'biotope_ids': biotope_ids,
             'description': location.description or '',
             'institution_ids': institution_ids
@@ -8002,6 +8013,7 @@ def api_distribution_map(lang_code):
         query_sql = f"""
             SELECT
                 l.id, l.name, l.latitude, l.longitude,
+                l.latitude_public, l.longitude_public,
                 COUNT(o.id) as det_count
             FROM observations o
             JOIN RankedConsensus rc ON o.id = rc.observation_id AND rc.accepted
@@ -8012,7 +8024,8 @@ def api_distribution_map(lang_code):
                 AND DATE(o.series_start_time) BETWEEN :start_date AND :end_date
                 AND l.{VALID_LOCATION_SQL}
                 AND ({inst_condition}){qc_clause}
-            GROUP BY l.id, l.name, l.latitude, l.longitude
+            GROUP BY l.id, l.name, l.latitude, l.longitude,
+                     l.latitude_public, l.longitude_public
         """
         
         final_query = consensus_cte + query_sql
@@ -8026,12 +8039,15 @@ def api_distribution_map(lang_code):
         target_location_ids = []
         total_detections = 0
         
+        coords = CoordView(session, current_user)
         for row in detections_result:
             loc_id = row['id']
             count = row['det_count']
+            lat, lon = coords.point(loc_id, row['latitude'], row['longitude'],
+                                    row['latitude_public'], row['longitude_public'])
             locations_map[loc_id] = {
                 'id': loc_id, 'name': row['name'], 
-                'lat': float(row['latitude']), 'lon': float(row['longitude']),
+                'lat': lat, 'lon': lon,
                 'detections': count, 'effort': 0, 'rai': 0.0
             }
             target_location_ids.append(loc_id)
