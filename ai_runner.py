@@ -511,7 +511,9 @@ def get_ai_filter_options(
                per_species.pending_count,
                (SELECT COUNT(*) FROM cand) AS cand_total
         FROM per_species
-        JOIN species s ON s.id = per_species.prediction_species_id
+        -- LEFT: a label with no species (prediction_species_id NULL) still
+        -- counts as "not empty" (2026-12-08), it just has no list item.
+        LEFT JOIN species s ON s.id = per_species.prediction_species_id
         ORDER BY s.common_name_ua
     """)
 
@@ -535,6 +537,11 @@ def get_ai_filter_options(
     for s in rows:
         if isinstance(s.cand_total, int):
             group_counts[''] = s.cand_total
+        if s.id is None:
+            # A DeepFaune label not mapped to a species: the AI did answer, and
+            # not "empty", so "Будь-який" - "Пусто" = "Не пусто" holds.
+            group_counts[AI_GROUP_NOT_EMPTY] += s.pending_count
+            continue
         if s.scientific_name != AI_EMPTY_SCIENTIFIC_NAME:
             group_counts[AI_GROUP_NOT_EMPTY] += s.pending_count
             if s.kingdom == 'Animalia' and s.scientific_name != AI_NON_ANIMAL_SCIENTIFIC_NAME:
@@ -860,7 +867,8 @@ def _winning_prediction_subq():
 def observations_subq_for_ai_group(group: str):
     """select(observation_id) for a group filter rather than a single species.
 
-    ``not_empty`` — anything the winning model did label, minus the empty frames.
+    ``not_empty`` — anything the winning model did label, minus the empty frames;
+                    a label with no species counts too (2026-12-08).
     ``animals``   — the same, minus vehicles, motorbikes, quad bikes, people and
                     "not identifiable"; i.e. what a survey actually wants to see.
 
@@ -868,23 +876,29 @@ def observations_subq_for_ai_group(group: str):
     ids, because the list of DeepFaune labels grows with each model version and a
     hard-coded list silently misclassifies whatever was added last.
     """
-    from sqlalchemy import select
+    from sqlalchemy import or_, select
     from .models import Species
 
     if group not in AI_GROUP_FILTERS:
         raise ValueError(f'unknown AI group filter: {group!r}')
 
     win = _winning_prediction_subq()
-    q = select(win.c.observation_id).join(
-        Species, Species.id == win.c.species_id
-    ).where(Species.scientific_name != AI_EMPTY_SCIENTIFIC_NAME)
+    if group == AI_GROUP_NOT_EMPTY:
+        # Everything the AI did not call empty, labels with no species included
+        # (2026-12-08): "Будь-який" - "Пусто" = "Не пусто". A series with no
+        # prediction at all is not here: the AI gave no answer.
+        return select(win.c.observation_id).outerjoin(
+            Species, Species.id == win.c.species_id
+        ).where(or_(win.c.species_id.is_(None),
+                    Species.scientific_name != AI_EMPTY_SCIENTIFIC_NAME))
 
-    if group == AI_GROUP_ANIMALS:
-        q = q.where(
-            Species.kingdom == 'Animalia',
-            Species.scientific_name != AI_NON_ANIMAL_SCIENTIFIC_NAME,
-        )
-    return q
+    return select(win.c.observation_id).join(
+        Species, Species.id == win.c.species_id
+    ).where(
+        Species.scientific_name != AI_EMPTY_SCIENTIFIC_NAME,
+        Species.kingdom == 'Animalia',
+        Species.scientific_name != AI_NON_ANIMAL_SCIENTIFIC_NAME,
+    )
 
 
 def observations_subq_for_ai_filter(value):
