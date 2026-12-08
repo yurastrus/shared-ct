@@ -2546,7 +2546,11 @@ def identify(lang_code):
                              ai_species_list=ai_species_list,
                              ai_group_counts=ai_group_counts,
                              start_obs_id=start_obs_id,
-                             behavior_hotkeys=behavior_hotkeys)
+                             behavior_hotkeys=behavior_hotkeys,
+                             # "Download series as GIF": analyst, manager, admin
+                             # (role hierarchy). Frames are thumbnails the page
+                             # already shows, encoded in the browser.
+                             can_export_gif=current_user.has_role('analyst'))
     finally:
         close_ct_session()
 

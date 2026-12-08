@@ -179,6 +179,11 @@
                                 {{ _('кадр/с') }}
                             </span>
                             <span id="autoplay-buffer" class="autoplay-buffer" title="{{ _('Буферизація…') }}" style="min-width:1.2em;"></span>
+                            {% if can_export_gif %}
+                            <button type="button" id="series-gif-btn" class="hotkeys-hint series-gif-btn"
+                                    data-label="{{ _('⬇ GIF') }}"
+                                    title="{{ _('Завантажити серію як GIF-анімацію з частотою кадрів автопрокрутки') }}">{{ _('⬇ GIF') }}</button>
+                            {% endif %}
                             <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer; user-select:none;"
                                    title="{{ _('Рамка, яку знайшов детектор DeepFaune, і впевненість класифікатора для цього кадру (запам’ятовується в цьому браузері)') }}">
                                 <input type="checkbox" id="ai-boxes-toggle-input" class="form-check-input" style="margin:0;">
@@ -1082,6 +1087,82 @@ $(document).ready(function() {
     $('#autoplay-speed, #autoplay-speed-num').on('input change', function() {
         setAutoPlayFps($(this).val());
     });
+
+    // ── Серія як GIF (аналітик, менеджер, адмін) ────────────────────────────
+    // Кадри = ті самі мініатюри, що показує сторінка; кодування в браузері
+    // (gifenc з jsdelivr, лише при першому натисканні). Затримка кадру =
+    // поточна швидкість автопрокрутки. Ім'я файлу нейтральне: без координат.
+    const GIF_MAX_WIDTH = 640;
+    const GIF_MAX_FRAMES = 300;
+    const GIFENC_URL = 'https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js';
+    let gifencModule = null;
+    let gifBusy = false;
+
+    function loadGifFrame(url) {
+        return new Promise(function(resolve, reject) {
+            const img = new Image();
+            img.onload = function() { resolve(img); };
+            img.onerror = function() { reject(new Error('frame ' + url)); };
+            img.src = url;
+        });
+    }
+
+    async function downloadSeriesGif() {
+        if (gifBusy || !currentObservation || !currentObservation.photos
+                || !currentObservation.photos.length) return;
+        const $btn = $('#series-gif-btn');
+        const label = $btn.data('label');
+        gifBusy = true;
+        $btn.prop('disabled', true);
+        try {
+            if (!gifencModule) gifencModule = await import(GIFENC_URL);
+            const { GIFEncoder, quantize, applyPalette } = gifencModule;
+            const obsId = currentObservation.observation_id;
+            const photos = currentObservation.photos.slice(0, GIF_MAX_FRAMES);
+            const delay = Math.round(1000 / autoPlayFps);
+            const gif = GIFEncoder();
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            for (let i = 0; i < photos.length; i++) {
+                $btn.text(`GIF ${i + 1}/${photos.length}`);
+                const img = await loadGifFrame(photos[i].thumbnail_url);
+                if (i === 0) {
+                    const s = Math.min(1, GIF_MAX_WIDTH / img.naturalWidth);
+                    canvas.width = Math.max(1, Math.round(img.naturalWidth * s));
+                    canvas.height = Math.max(1, Math.round(img.naturalHeight * s));
+                }
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                // Кадри іншого розміру вписуються без спотворення.
+                const s = Math.min(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+                const w = img.naturalWidth * s, h = img.naturalHeight * s;
+                ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+                const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                const palette = quantize(data, 256);
+                const index = applyPalette(data, palette);
+                gif.writeFrame(index, canvas.width, canvas.height, { palette, delay });
+                // Віддати потік, щоб сторінка не «замерзала» на довгих серіях.
+                await new Promise(function(r) { setTimeout(r, 0); });
+            }
+            gif.finish();
+            const blob = new Blob([gif.bytes()], { type: 'image/gif' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `series_${obsId}.gif`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function() { URL.revokeObjectURL(a.href); }, 10000);
+        } catch (err) {
+            console.error('GIF export failed', err);
+            alert({{ _('Не вдалося створити GIF. Спробуйте ще раз.')|tojson }});
+        } finally {
+            gifBusy = false;
+            $btn.prop('disabled', false).text(label);
+        }
+    }
+
+    $('#series-gif-btn').on('click', downloadSeriesGif);
 
     // Пауза: клік по фото вимикає автопрокрутку (далі — стрілками вручну).
     photoDisplay.on('click', function() {
