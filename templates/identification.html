@@ -357,7 +357,7 @@
                         <!-- "Species not in the list": proposes one and selects it. Inputs have
                              no name and Enter is caught, so the identification form never submits. -->
                         <div class="species-proposal">
-                            <button type="button" id="propose-species-toggle" class="btn btn-sm btn-outline-secondary">➕ {{ _('Виду немає у списку') }}</button>
+                            <button type="button" id="propose-species-toggle" class="btn btn-sm" aria-expanded="false" aria-controls="propose-species-form">➕ {{ _('Виду немає у списку') }}</button>
                             <div id="propose-species-form" class="species-proposal-form" hidden>
                                 <input type="text" id="propose-ua" class="form-control form-control-sm" maxlength="200"
                                        autocomplete="off" placeholder="{{ _('Українська назва') }}">
@@ -1622,6 +1622,7 @@ $(document).ready(function() {
     function openProposeForm(prefill) {
         const $form = $('#propose-species-form');
         $form.prop('hidden', false);
+        $('#propose-species-toggle').attr('aria-expanded', 'true');
         if (prefill) {
             // A query with Latin letters only is most likely a Latin name.
             if (/^[a-z\s.\-]+$/i.test(prefill)) $('#propose-sci').val(prefill);
@@ -1635,7 +1636,10 @@ $(document).ready(function() {
     $('#propose-species-toggle').on('click', function() {
         const $form = $('#propose-species-form');
         if ($form.prop('hidden')) openProposeForm('');
-        else $form.prop('hidden', true);
+        else {
+            $form.prop('hidden', true);
+            $(this).attr('aria-expanded', 'false');
+        }
     });
 
     $('#species-propose-from-search').on('click', function(e) {

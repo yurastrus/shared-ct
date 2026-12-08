@@ -2911,6 +2911,13 @@ body.dark-theme .vw-chip { background: rgba(32, 201, 151, 0.18); color: #3ddc97;
 
 .species-proposal { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--border-color, #ccc); }
 .species-proposal-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+/* display:flex above beats the [hidden] attribute: without this the form never closes. */
+.species-proposal-form[hidden] { display: none; }
+/* A quiet toggle: only "Propose and select" is the action. */
+#propose-species-toggle { width: 100%; background: transparent; color: #d08a00;
+    border: 1px dashed #d08a00; box-shadow: none; font-weight: normal; }
+#propose-species-toggle:hover, #propose-species-toggle[aria-expanded="true"] {
+    background: rgba(208, 138, 0, 0.12); color: #d08a00; border-style: solid; }
 .species-proposal-hint { color: var(--text-secondary); font-size: .8rem; }
 .species-proposal-msg { font-size: .85rem; }
 .species-proposal-msg.is-error { color: #c0392b; }
