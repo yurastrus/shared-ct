@@ -304,7 +304,8 @@
                                    autocomplete="off" spellcheck="false"
                                    placeholder="{{ _('Пошук виду…') }}"
                                    title="{{ _('Enter обирає перший знайдений вид, Esc очищає пошук') }} (/)">
-                            <div id="species-search-empty" class="species-search-empty" style="display: none;">{{ _('Нічого не знайдено') }}</div>
+                            <div id="species-search-empty" class="species-search-empty" style="display: none;">{{ _('Нічого не знайдено') }}
+                                <a href="#" class="species-propose-link" id="species-propose-from-search">{{ _('Запропонувати вид') }}</a></div>
                         </div>
 
                         <!-- First category: Empty -->
@@ -339,6 +340,40 @@
                                 {% endfor %}
                             {% endif %}
                         {% endfor %}
+
+                        <!-- Species proposed by verifiers, waiting for an admin (species_proposals.py).
+                             Value "p<id>": the vote is stored as "Other species" + proposal_id. -->
+                        <h3 class="species-group-title" id="proposal-group-title"
+                            {% if not proposal_choices %}style="display: none;"{% endif %}>{{ _('Запропоновані (чекають перевірки)') }}</h3>
+                        {% for value, label, category in proposal_choices %}
+                            <div class="species-option proposal-option">
+                               <label>
+                                   <input type="radio" name="{{ form.species.name }}" value="{{ value }}">
+                                   <span class="species-name">{{ label }}</span>
+                               </label>
+                            </div>
+                        {% endfor %}
+
+                        <!-- "Species not in the list": proposes one and selects it. Inputs have
+                             no name and Enter is caught, so the identification form never submits. -->
+                        <div class="species-proposal">
+                            <button type="button" id="propose-species-toggle" class="btn btn-sm btn-outline-secondary">➕ {{ _('Виду немає у списку') }}</button>
+                            <div id="propose-species-form" class="species-proposal-form" hidden>
+                                <input type="text" id="propose-ua" class="form-control form-control-sm" maxlength="200"
+                                       autocomplete="off" placeholder="{{ _('Українська назва') }}">
+                                <input type="text" id="propose-sci" class="form-control form-control-sm" maxlength="200"
+                                       autocomplete="off" spellcheck="false" placeholder="{{ _('Латинська назва (якщо знаєте)') }}">
+                                <select id="propose-category" class="form-control form-control-sm">
+                                    <option value="">{{ _('Група…') }}</option>
+                                    <option value="mammals">{{ _('Ссавці') }}</option>
+                                    <option value="birds">{{ _('Птахи') }}</option>
+                                    <option value="other">{{ _('Інше') }}</option>
+                                </select>
+                                <button type="button" id="propose-species-submit" class="btn btn-sm btn-primary">{{ _('Запропонувати й обрати') }}</button>
+                                <small class="species-proposal-hint">{{ _('Вид потрапить у список очікування. Адміністратор перевірить і додасть його, тоді ваш голос зарахується за цей вид.') }}</small>
+                                <div id="propose-species-msg" class="species-proposal-msg"></div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -354,6 +389,20 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
+    // === SPECIES PROPOSALS (species_proposals.py) ===
+    // A proposed species (radio value "p<id>") is sent as "Other species"
+    // with proposal_id; the server stores it that way until an admin decides.
+    const OTHER_SPECIES_ID = -2;
+
+    // The radio for an entry: its proposal while that is still listed, else its species.
+    function speciesRadio(entry) {
+        if (entry.proposal_id) {
+            const $p = $(`input[name="{{ form.species.name }}"][value="p${entry.proposal_id}"]`);
+            if ($p.length) return $p;
+        }
+        return $(`input[name="{{ form.species.name }}"][value="${entry.species_id}"]`);
+    }
+
     // === THEME TOGGLE SYSTEM ===
 
     // Initialise theme on page load.
@@ -522,7 +571,11 @@ $(document).ready(function() {
         rightsPrefix: "{{ _('© Фото належать') }}",
         rightsSuffix: "{{ _('Копіювання і поширення заборонене.') }}",
         rightsGeneric: "{{ _('© Фото належать установі, яка веде спостереження. Копіювання і поширення заборонене.') }}",
-        seeAllFrames: "{{ _('Спершу перегляньте всі фото серії (стрілки або автопрокрутка). Не переглянуто:') }}"
+        seeAllFrames: "{{ _('Спершу перегляньте всі фото серії (стрілки або автопрокрутка). Не переглянуто:') }}",
+        proposeAdded: "{{ _('Додано до списку очікування й обрано:') }}",
+        proposeReused: "{{ _('Цей вид уже запропонували, обрано:') }}",
+        proposeExists: "{{ _('Цей вид уже є у списку, обрано:') }}",
+        proposeFailed: "{{ _('Не вдалося запропонувати вид.') }}"
     };
 
     // A page left open for long goes stale: its CSRF token expires (400) or the
@@ -1196,7 +1249,7 @@ $(document).ready(function() {
 
         // Повертає у форму те, що користувач відповів раніше (після form.reset()).
         function prefillFromMine(mine) {
-            $(`input[name="{{ form.species.name }}"][value="${mine.species_id}"]`).prop('checked', true);
+            speciesRadio(mine).prop('checked', true);
             $('#{{ form.quantity.id }}').val(mine.quantity);
             $('#{{ form.comment.id }}').val(mine.comment || '');
             $('#comment-counter').text((mine.comment || '').length);
@@ -1348,7 +1401,8 @@ $(document).ready(function() {
                     const mine = data.my_identifications || [data.my_identification];
                     prefillFromMine(mine[0]);
                     mine.slice(1).forEach(function(m) {
-                        addSpeciesEntry({species_id: m.species_id, name: speciesLabel(m.species_id),
+                        addSpeciesEntry({species_id: m.species_id, proposal_id: m.proposal_id || null,
+                                         name: speciesLabel(speciesRadio(m).val() || m.species_id),
                                          quantity: m.quantity == null ? 1 : m.quantity,
                                          behaviors: m.behavior_ids || []});
                     });
@@ -1465,9 +1519,9 @@ $(document).ready(function() {
     const EMPTY_SPECIES_ID = -1;
     let speciesEntries = [];  // [{species_id, name, quantity, behaviors: [ids]}]
 
-    function speciesLabel(speciesId) {
-        const $radio = $(`input[name="{{ form.species.name }}"][value="${speciesId}"]`);
-        return $radio.closest('label').find('.species-name').text().trim() || String(speciesId);
+    function speciesLabel(value) {
+        const $radio = $(`input[name="{{ form.species.name }}"][value="${value}"]`);
+        return $radio.closest('label').find('.species-name').text().trim() || String(value);
     }
 
     function currentFormEntry() {
@@ -1477,8 +1531,10 @@ $(document).ready(function() {
         $('input[name="{{ form.behaviors.name }}"]:checked').each(function() {
             behaviors.push(parseInt($(this).val()));
         });
+        const isProposal = String(selected).charAt(0) === 'p';
         return {
-            species_id: parseInt(selected),
+            species_id: isProposal ? OTHER_SPECIES_ID : parseInt(selected),
+            proposal_id: isProposal ? parseInt(String(selected).slice(1)) : null,
             name: speciesLabel(selected),
             quantity: parseInt($('#{{ form.quantity.id }}').val()) || 1,
             behaviors: behaviors
@@ -1486,7 +1542,7 @@ $(document).ready(function() {
     }
 
     function putEntryInForm(entry) {
-        $(`input[name="{{ form.species.name }}"][value="${entry.species_id}"]`).prop('checked', true);
+        speciesRadio(entry).prop('checked', true);
         $('#{{ form.quantity.id }}').val(entry.quantity == null ? 1 : entry.quantity);
         $('input[name="{{ form.behaviors.name }}"]').each(function() {
             $(this).prop('checked', (entry.behaviors || []).indexOf(parseInt($(this).val())) !== -1);
@@ -1560,6 +1616,97 @@ $(document).ready(function() {
             return;
         }
         if (addSpeciesEntry(entry)) clearFormEntry();
+    });
+
+    // === "SPECIES NOT IN THE LIST" ===
+    function openProposeForm(prefill) {
+        const $form = $('#propose-species-form');
+        $form.prop('hidden', false);
+        if (prefill) {
+            // A query with Latin letters only is most likely a Latin name.
+            if (/^[a-z\s.\-]+$/i.test(prefill)) $('#propose-sci').val(prefill);
+            else $('#propose-ua').val(prefill);
+        }
+        $('#propose-species-msg').text('').removeClass('is-error');
+        $('#propose-ua').trigger('focus');
+        $form[0].scrollIntoView({block: 'nearest'});
+    }
+
+    $('#propose-species-toggle').on('click', function() {
+        const $form = $('#propose-species-form');
+        if ($form.prop('hidden')) openProposeForm('');
+        else $form.prop('hidden', true);
+    });
+
+    $('#species-propose-from-search').on('click', function(e) {
+        e.preventDefault();
+        const query = $('#species-search').val().trim();
+        $('#species-search').val('');
+        filterSpecies('');
+        openProposeForm(query);
+    });
+
+    function addProposalRadio(value, label) {
+        if ($(`input[name="{{ form.species.name }}"][value="${value}"]`).length) return;
+        const $opt = $('<div class="species-option proposal-option"><label></label></div>');
+        $opt.find('label')
+            .append($('<input type="radio">').attr('name', '{{ form.species.name }}').attr('value', value))
+            .append(' ')
+            .append($('<span class="species-name"></span>').text(label));
+        const $last = $('.proposal-option').last();
+        if ($last.length) $last.after($opt);
+        else $('#proposal-group-title').show().after($opt);
+    }
+
+    function submitProposal() {
+        const $msg = $('#propose-species-msg').text('').removeClass('is-error');
+        const payload = {
+            common_name_ua: $('#propose-ua').val(),
+            scientific_name: $('#propose-sci').val(),
+            category: $('#propose-category').val()
+        };
+        const $btn = $('#propose-species-submit').prop('disabled', true);
+        fetch("{{ url_for('camera_traps.propose_species', lang_code=g.lang_code) }}", {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json',
+                      'X-CSRFToken': $('input[name="csrf_token"]').val()},
+            body: JSON.stringify(payload)
+        })
+        .then(readJson)
+        .then(function(data) {
+            if (!data.success) {
+                $msg.text(data.error || translations.proposeFailed).addClass('is-error');
+                return;
+            }
+            let value;
+            if (data.status === 'exists') {
+                value = String(data.species_id);
+                $msg.text(translations.proposeExists + ' ' + data.label);
+            } else {
+                value = data.value;
+                addProposalRadio(value, data.label);
+                $msg.text((data.reused ? translations.proposeReused : translations.proposeAdded) + ' ' + data.label);
+                $('#propose-ua, #propose-sci').val('');
+                $('#propose-category').val('');
+            }
+            $(`input[name="{{ form.species.name }}"][value="${value}"]`)
+                .prop('checked', true).trigger('change');
+        })
+        .catch(function(err) {
+            $msg.text((err && err.error) || (err && err.message) || translations.proposeFailed)
+                .addClass('is-error');
+        })
+        .finally(function() { $btn.prop('disabled', false); });
+    }
+
+    $('#propose-species-submit').on('click', submitProposal);
+    // Enter in these fields proposes; it must never submit the identification.
+    $('#propose-species-form').on('keydown', 'input, select', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            submitProposal();
+        }
     });
 
     // === TAG SEARCH (key T) ===
@@ -1874,7 +2021,8 @@ $(document).ready(function() {
         const identificationData = {
             observation_id: observationIdInput.val(),
             entries: entries.map(en => ({species_id: en.species_id, quantity: en.quantity,
-                                         behaviors: en.behaviors})),
+                                         behaviors: en.behaviors,
+                                         proposal_id: en.proposal_id || null})),
             // One-species fields kept for a server that predates `entries`.
             species_id: entries[0].species_id,
             quantity: entries[0].quantity,

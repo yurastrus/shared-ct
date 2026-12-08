@@ -2896,3 +2896,22 @@ body.dark-theme .vw-chip { background: rgba(32, 201, 151, 0.18); color: #3ddc97;
     background: var(--bg-light);
     font-size: 0.82rem;
 }
+
+/* ──────────────────────────────────────────────────────────
+   Species proposals (2026-12): admin block on /admin/species,
+   "species not in the list" form on /identify.
+   ────────────────────────────────────────────────────────── */
+.sp-proposals { margin-bottom: 1.5rem; padding: .75rem 1rem; border: 1px solid #f0c36d; border-radius: 6px; background: #fffaf0; }
+.sp-proposals h2 { font-size: 1.2rem; }
+.sp-proposals-table td { vertical-align: top; }
+.sp-proposals .sp-similar { color: #8a5a00; }
+.sp-proposal-actions { display: flex; flex-wrap: wrap; gap: .35rem; align-items: flex-start; }
+.sp-inline-form { display: inline-flex; gap: .25rem; margin: 0; }
+.sp-inline-form select { max-width: 240px; }
+
+.species-proposal { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--border-color, #ccc); }
+.species-proposal-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.species-proposal-hint { color: var(--text-secondary); font-size: .8rem; }
+.species-proposal-msg { font-size: .85rem; }
+.species-proposal-msg.is-error { color: #c0392b; }
+.species-search-empty .species-propose-link { font-style: normal; margin-left: 4px; }

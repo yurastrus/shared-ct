@@ -11,7 +11,7 @@ nobody retypes "Mammalia". The Red Book category is a fixed list (the
 Plain SQL over a whitelisted column list keeps it testable on SQLite. The PAM
 module has its own copy (submodules are independent, copies may diverge).
 """
-from flask import render_template, request, redirect, url_for, flash, g, abort
+from flask import render_template, request, redirect, url_for, flash, g, abort, current_app
 from flask_login import login_required
 from sqlalchemy import text
 
@@ -162,9 +162,26 @@ def _form_context(conn, species, errors=()):
 def species_admin_list(lang_code):
     with get_ct_engine().connect() as conn:
         rows = list_species(conn)
+    proposals = _proposals_context()
     return render_template('species_admin_list.html', rows=rows,
                            redbook_labels=REDBOOK_LABELS,
-                           redbook_rank={c: f'{i:02d}' for i, c in enumerate(REDBOOK_CODES)})
+                           redbook_rank={c: f'{i:02d}' for i, c in enumerate(REDBOOK_CODES)},
+                           **proposals)
+
+
+def _proposals_context():
+    """Species proposed from /identify; empty when the table is not there yet."""
+    from .database import get_ct_session, close_ct_session
+    from .species_proposals import admin_list_context
+    session = get_ct_session()
+    try:
+        return admin_list_context(session)
+    except Exception as e:  # host without scripts.init_species_proposals
+        session.rollback()
+        current_app.logger.warning(f'species proposals unavailable: {e}')
+        return {'proposals': [], 'merge_targets': []}
+    finally:
+        close_ct_session()
 
 
 @camera_traps_bp.route('/admin/species/new', methods=['GET', 'POST'])
@@ -175,24 +192,49 @@ def species_admin_edit(lang_code, species_id=None):
     engine = get_ct_engine()
     if request.method == 'POST':
         values, errors = parse_form(request.form)
+        # A new species approved from a proposal (species_proposals.py).
+        proposal_id = request.form.get('proposal_id', type=int) if species_id is None else None
         if not errors:
             with engine.begin() as conn:
                 saved_id, errors = save_species(conn, species_id, values)
             if not errors:
                 flash(_('Збережено: %(n)s', n=values['scientific_name']), 'success')
+                if proposal_id:
+                    _approve_proposal(proposal_id, saved_id)
                 return redirect(url_for('camera_traps.species_admin_list',
                                         lang_code=g.lang_code) + f'#sp-{saved_id}')
         with engine.connect() as conn:
             ctx = _form_context(conn, dict(values, id=species_id), errors)
+        ctx['proposal'] = {'id': proposal_id} if proposal_id else None
         return render_template('species_admin_edit.html', **ctx), 400
 
     with engine.connect() as conn:
+        proposal = None
         if species_id is None:
             species = {c: None for c in COLUMNS}
             species.update(id=None, is_active=True)
+            if request.args.get('proposal', type=int):
+                from .species_proposals import proposal_prefill
+                proposal, prefill = proposal_prefill(request.args.get('proposal', type=int))
+                species.update({k: v for k, v in prefill.items() if k in COLUMNS})
         else:
             species = get_species(conn, species_id)
             if species is None:
                 abort(404)
         ctx = _form_context(conn, species)
+    ctx['proposal'] = proposal
     return render_template('species_admin_edit.html', **ctx)
+
+
+def _approve_proposal(proposal_id, species_id):
+    from .species_proposals import approve_after_save
+    try:
+        result = approve_after_save(proposal_id, species_id)
+    except Exception as e:
+        current_app.logger.error(f'approving proposal {proposal_id} failed: {e}')
+        flash(_('Вид збережено, але голоси за пропозицією не перенесено. '
+                'Об\'єднайте пропозицію з цим видом вручну.'), 'danger')
+        return
+    if result is not None:
+        flash(_('Пропозицію схвалено: голосів %(v)s, перераховано серій %(r)s.',
+                v=result[0], r=result[1]), 'success')

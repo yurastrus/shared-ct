@@ -2551,6 +2551,17 @@ def get_behavior_ranking():
     finally:
         close_ct_session()
 
+def _identify_proposal_choices(ct_session):
+    """Pending species proposals for the picker; [] before the table exists."""
+    from .species_proposals import identify_choices
+    try:
+        with ct_session.begin_nested():
+            return identify_choices(ct_session)
+    except SQLAlchemyError as e:
+        current_app.logger.warning(f"species proposals unavailable: {e}")
+        return []
+
+
 @camera_traps_bp.route('/identify', methods=['GET'])
 @login_required
 @role_required('ct_verifier')
@@ -2584,6 +2595,8 @@ def identify(lang_code):
         grouped_species, empty_choices = build_identify_species_groups(
             all_options, g.lang_code, species_ranking
         )
+        # Species proposed by verifiers and not yet reviewed (a few rows).
+        proposal_choices = _identify_proposal_choices(ct_session)
 
         # --- END OF NEW LOGIC ---
 
@@ -2626,6 +2639,7 @@ def identify(lang_code):
                              form=form,
                              grouped_species=grouped_species,
                              empty_choices=empty_choices,
+                             proposal_choices=proposal_choices,
                              can_review=can_review,
                              institutions=institutions,
                              ecoregions=ecoregions,
@@ -4591,6 +4605,7 @@ def _can_access_observation(ct_session, observation):
 # three, and the cap keeps a malformed request from writing photos x N rows.
 MAX_SPECIES_PER_ANSWER = 10
 EMPTY_SPECIES_ID = -1
+OTHER_SPECIES_ID = -2
 
 
 def _validate_identification_entries(entries):
@@ -4600,6 +4615,10 @@ def _validate_identification_entries(entries):
     if len(entries) > MAX_SPECIES_PER_ANSWER:
         return _('Забагато видів в одній відповіді.')
     species = [e['species_id'] for e in entries]
+    if species.count(OTHER_SPECIES_ID) > 1:
+        # Proposals are stored as "Other species": the (photo, user, species)
+        # key allows one of them per answer.
+        return _('В одній відповіді може бути лише один вид поза списком.')
     if len(set(species)) != len(species):
         return _('Один вид указано двічі.')
     if EMPTY_SPECIES_ID in species and len(species) > 1:
@@ -4629,7 +4648,9 @@ def submit_identification(lang_code):
                                 'behaviors': data.get('behaviors', [])}]
             entries = [{'species_id': int(e['species_id']),
                         'quantity': int(e.get('quantity', 1)),
-                        'behaviors': [int(b) for b in (e.get('behaviors') or [])]}
+                        'behaviors': [int(b) for b in (e.get('behaviors') or [])],
+                        # A species proposed from this page (species_proposals.py).
+                        'proposal_id': int(e['proposal_id']) if e.get('proposal_id') else None}
                        for e in raw_entries]
             is_favorite = bool(data.get('is_favorite', False))
             current_photo_index = int(data.get('current_photo_index', 0))
@@ -4640,6 +4661,12 @@ def submit_identification(lang_code):
             replace = bool(data.get('replace', False))
         except (ValueError, TypeError, KeyError, AttributeError):
             return jsonify({'success': False, 'error': _('Неправильний формат даних.')}), 400
+
+        if any(e['proposal_id'] for e in entries):
+            from .species_proposals import resolve_entries
+            entry_error = resolve_entries(ct_session, entries)
+            if entry_error:
+                return jsonify({'success': False, 'error': entry_error}), 400
 
         entry_error = _validate_identification_entries(entries)
         if entry_error:
@@ -4722,7 +4749,8 @@ def submit_identification(lang_code):
                     user_id=current_user.id,
                     species_id=entry['species_id'],
                     quantity=entry['quantity'],
-                    comment=comment
+                    comment=comment,
+                    proposal_id=entry['proposal_id'],
                 )
                 new_id.behaviors.extend(
                     behaviors_by_id[b] for b in entry['behaviors'] if b in behaviors_by_id)
@@ -4978,6 +5006,9 @@ def next_observation_for_identification(lang_code):
                 seen_species.add(row.species_id)
                 mine_entries.append({
                     'species_id': row.species_id,
+                    # Still "Other species": the page re-selects the proposal.
+                    'proposal_id': (row.proposal_id
+                                    if row.species_id == OTHER_SPECIES_ID else None),
                     'quantity': row.quantity,
                     'comment': row.comment or '',
                     'behavior_ids': [b.id for b in row.behaviors],

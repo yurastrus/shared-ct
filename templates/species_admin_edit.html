@@ -12,6 +12,14 @@
         <p><a href="{{ url_for('camera_traps.species_admin_list', lang_code=g.lang_code) }}">← {{ _('До довідника видів') }}</a></p>
     </div>
 
+    {% if proposal %}
+    <div class="alert alert-info">
+        {{ _('Схвалення запропонованого виду') }}{% if proposal.label %}: <strong>{{ proposal.label }}</strong>{% endif %}.
+        {{ _('Після збереження голоси за цю пропозицію стануть голосами за новий вид, а серії, що чекають, буде перераховано.') }}
+        {{ _('Таксономію заповнено з GBIF, якщо латинську назву знайдено. Перевірте поля.') }}
+    </div>
+    {% endif %}
+
     {% if errors %}
     <div class="alert alert-danger">
         <ul class="mb-0">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
@@ -22,6 +30,7 @@
           data-new-option="{{ new_option }}"
           data-ranks='["kingdom","phylum","class","order_rank","family","genus"]'>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        {% if proposal %}<input type="hidden" name="proposal_id" value="{{ proposal.id }}"/>{% endif %}
 
         {% for col, label, kind, max_len, required in fields %}
         {% set val = species[col] %}

@@ -18,6 +18,70 @@
         </p>
     </div>
 
+    {% if proposals %}
+    <section id="proposals" class="sp-proposals">
+        <h2>⏳ {{ _('Запропоновані види') }} <span class="badge badge-warning">{{ proposals|length }}</span></h2>
+        <p class="text-muted">{{ _("Верифікатори не знайшли ці види у списку. Їхні голоси поки записані як «Інший вид», серії чекають у черзі. Схваліть (буде створено вид), об'єднайте з наявним або відхиліть.") }}</p>
+        <table class="table table-sm sp-proposals-table">
+            <thead>
+                <tr>
+                    <th>{{ _('Назва') }}</th>
+                    <th>{{ _('Група') }}</th>
+                    <th>{{ _('Хто') }}</th>
+                    <th>{{ _('Серій') }} / {{ _('людей') }}</th>
+                    <th>{{ _('Дії') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for it in proposals %}
+                <tr id="proposal-{{ it.p.id }}">
+                    <td>
+                        <strong>{{ it.p.common_name_ua or '' }}</strong>
+                        {% if it.p.scientific_name %}<em>{{ it.p.scientific_name }}</em>{% endif %}
+                        <div class="text-muted small">{{ it.p.created_at.strftime('%d.%m.%Y') if it.p.created_at else '' }}</div>
+                        {% for sid, slabel, active in it.similar %}
+                        <div class="small sp-similar">⚠ {{ _('Схоже на наявний вид') }}:
+                            <a href="{{ url_for('camera_traps.species_admin_edit', lang_code=g.lang_code, species_id=sid) }}">{{ slabel }}</a>{% if not active %} ({{ _('неактивний') }}){% endif %}</div>
+                        {% endfor %}
+                    </td>
+                    <td>{{ it.category_label }}</td>
+                    <td>{{ it.author }}</td>
+                    <td>
+                        {{ it.series }} / {{ it.people }}
+                        {% if it.example_obs %}
+                        <div><a class="small" target="_blank" rel="noopener"
+                                href="{{ url_for('camera_traps.view_photo', lang_code=g.lang_code, observation_id=it.example_obs, photo_index=0) }}">{{ _('фото') }} ↗</a></div>
+                        {% endif %}
+                    </td>
+                    <td class="sp-proposal-actions">
+                        <a class="btn btn-sm btn-success"
+                           href="{{ url_for('camera_traps.species_admin_edit', lang_code=g.lang_code, proposal=it.p.id) }}">{{ _('Схвалити…') }}</a>
+                        <form method="post" class="sp-inline-form"
+                              action="{{ url_for('camera_traps.species_proposal_merge', lang_code=g.lang_code, proposal_id=it.p.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                            <select name="species_id" class="form-control form-control-sm" required>
+                                <option value="">{{ _("— об'єднати з… —") }}</option>
+                                {% set first_similar = it.similar[0][0] if it.similar else None %}
+                                {% for sid, slabel in merge_targets %}
+                                <option value="{{ sid }}" {% if sid == first_similar %}selected{% endif %}>{{ slabel }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-primary">{{ _("Об'єднати") }}</button>
+                        </form>
+                        <form method="post" class="sp-inline-form"
+                              action="{{ url_for('camera_traps.species_proposal_reject', lang_code=g.lang_code, proposal_id=it.p.id) }}"
+                              onsubmit="return confirm('{{ _('Відхилити пропозицію? Голоси лишаться «Інший вид».') }}');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                            <button type="submit" class="btn btn-sm btn-outline-danger">{{ _('Відхилити') }}</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endif %}
+
     {% set classes = rows | map(attribute='class') | select | unique | sort %}
     <div class="sp-toolbar">
         <input type="search" id="sp-filter" class="form-control form-control-sm"

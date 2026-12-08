@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 from sqlalchemy import Column, Integer, String, DateTime, Date, Time, Boolean, Text, Numeric, Float, ForeignKey, Index, Table, Interval
-from sqlalchemy import CheckConstraint, Computed, FetchedValue, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, Computed, FetchedValue, UniqueConstraint, func, text
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from datetime import datetime
@@ -389,6 +389,11 @@ class Identification(CTBase):
     quantity = Column(Integer, default=1)
     comment = Column(Text)
     created_at = Column(DateTime, default=func.now())
+    # A species missing from the list, proposed from /identify (2026-12). The
+    # vote itself is "Other species" (-2) until an admin approves or merges the
+    # proposal; then species_id becomes the real species and this id stays as
+    # history. Column from scripts/init_species_proposals.py.
+    proposal_id = Column(Integer, ForeignKey('species_proposals.id'), nullable=True)
 
     # Relationships
     photo = relationship('Photo', back_populates='identifications')
@@ -412,10 +417,44 @@ class Identification(CTBase):
         # Join/grouping by species: dashboard species count, top-species chart.
         # A foreign key gets no index of its own in Postgres.
         Index('idx_identifications_species_id', 'species_id'),
+        # Votes of one proposal, read when an admin resolves it. Partial: all
+        # but a handful of rows have no proposal.
+        Index('idx_identifications_proposal_id', 'proposal_id',
+              postgresql_where=text('proposal_id IS NOT NULL')),
     )
 
     def __repr__(self):
         return f'<Identification {self.id} by user {self.user_id}>'
+
+
+class SpeciesProposal(CTBase):
+    """A species a verifier did not find in the list (/identify, 2026-12).
+
+    Never a species by itself: votes naming it are stored as "Other species"
+    with proposal_id, so consensus, exports and cleanup see nothing new. An
+    admin approves it (a new species), merges it into an existing one, or
+    rejects it (votes stay "Other species"); see species_proposals.py.
+    Table from scripts/init_species_proposals.py.
+    """
+    __tablename__ = 'species_proposals'
+
+    id = Column(Integer, primary_key=True)
+    common_name_ua = Column(String(200))
+    scientific_name = Column(String(200))
+    category = Column(String(50), nullable=False)        # mammals | birds | other
+    status = Column(String(20), nullable=False, default='pending')  # pending | approved | merged | rejected
+    species_id = Column(Integer, ForeignKey('species.id'), nullable=True)  # set on approve / merge
+    proposed_by = Column(Integer, nullable=False)        # user id, main DB
+    created_at = Column(DateTime, default=func.now())
+    resolved_by = Column(Integer)
+    resolved_at = Column(DateTime)
+
+    __table_args__ = (
+        Index('idx_species_proposals_status', 'status'),
+    )
+
+    def __repr__(self):
+        return f'<SpeciesProposal {self.id} {self.common_name_ua or self.scientific_name}>'
 
 class UserProfile(CTBase):
     __tablename__ = 'user_profiles'
