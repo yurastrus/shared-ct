@@ -259,7 +259,14 @@
 
     bar('ch-top', stats.top.map(function (t) { return t.name; }),
         [one(stats.mode === 'user' ? T.votes : T.series, stats.top.map(function (t) { return t.count; }))],
-        function (o) { o.indexAxis = 'y'; o.scales = { x: { beginAtZero: true, ticks: { precision: 0 } } }; });
+        function (o) {
+            // Every name labelled: no tick skipping, and the box grows with the number of bars.
+            o.indexAxis = 'y';
+            o.scales = { x: { beginAtZero: true, ticks: { precision: 0 } },
+                         y: { ticks: { autoSkip: false } } };
+            var box = document.getElementById('ch-top').parentNode;
+            box.style.height = Math.max(280, stats.top.length * 24 + 50) + 'px';
+        });
 
     bar('ch-lag', stats.lag_labels.map(function (l) { return l + ' ' + T.days; }),
         [one(T.first, stats.first_hist, BLUE), one(T.close, stats.close_hist, '#198754')]);
