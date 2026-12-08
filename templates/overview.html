@@ -15,6 +15,88 @@
         <p>{{ _('Моніторинг диких тварин — серії фото з камер-пасток, ідентифікація та аналітика. Виберіть розділ для роботи.') }}</p>
     </div>
 
+    {# ── WORK (authenticated users with appropriate roles only) ── #}
+    {% if can_identify or can_upload or can_manage or can_export %}
+    <section class="hub-section">
+        <h2 class="hub-section-title">{{ _('Робота') }}</h2>
+        <div class="hub-grid">
+
+            {% if can_identify %}
+            <a class="hub-card" href="{{ url_for('camera_traps.identify', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">🔍</span>
+                <span class="hub-card__title">{{ _('Ідентифікація') }}</span>
+                <span class="hub-card__desc">{{ _('Визначення видів на нових серіях фото.') }}</span>
+            </a>
+            {% endif %}
+
+            {% if can_upload %}
+            <a class="hub-card" href="{{ url_for('camera_traps.upload_fast', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">📤</span>
+                <span class="hub-card__title">{{ _('Завантаження') }}</span>
+                <span class="hub-card__desc">{{ _('Додати фото з пасток до бази даних.') }}</span>
+            </a>
+
+            <a class="hub-card" href="{{ url_for('camera_traps.import_classification', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">🧠</span>
+                <span class="hub-card__title">{{ _('Імпорт класифікації') }}</span>
+                <span class="hub-card__desc">{{ _('Накласти результати локального DeepFaune (CSV) на фото локації.') }}</span>
+            </a>
+            {% endif %}
+
+            {# Managers and admins, like the route. Outside the can_upload block
+               because that flag is the manager role, and an admin who is not
+               also a manager must still reach the page. #}
+            {% if can_upload or is_admin %}
+            <a class="hub-card" href="{{ url_for('camera_traps.upload_video', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">🎞️</span>
+                <span class="hub-card__title">{{ _('Завантаження відео') }}</span>
+                <span class="hub-card__desc">{{ _('Відео ріжеться на кадри у браузері й лягає в базу як серія фото.') }}</span>
+            </a>
+            {% endif %}
+
+            {% if can_manage %}
+            <a class="hub-card" href="{{ url_for('camera_traps.service_plan', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">🔋</span>
+                <span class="hub-card__title">{{ _('План обслуговування') }}</span>
+                <span class="hub-card__desc">{{ _('Які фотопастки пора обслуговувати: карта, дати візитів та експорт у KML.') }}</span>
+            </a>
+            <a class="hub-card" href="{{ url_for('camera_traps.manage_locations', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">📍</span>
+                <span class="hub-card__title">{{ _('Локації') }}</span>
+                <span class="hub-card__desc">{{ _('Керування точками встановлення пасток.') }}</span>
+            </a>
+            <a class="hub-card" href="{{ url_for('camera_traps.manage_deployments', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">🎥</span>
+                <span class="hub-card__title">{{ _('Деплойменти') }}</span>
+                <span class="hub-card__desc">{{ _('Редагування даних встановлень та контролю якості.') }}</span>
+            </a>
+            <a class="hub-card" href="{{ url_for('camera_traps.data_quality', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">✅</span>
+                <span class="hub-card__title">{{ _('Якість даних') }}</span>
+                <span class="hub-card__desc">{{ _('Карта та графіки контролю якості деплойментів.') }}</span>
+            </a>
+            {% endif %}
+
+            {% if can_manage or is_admin %}
+            <a class="hub-card" href="{{ url_for('camera_traps.expertise', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">🎯</span>
+                <span class="hub-card__title">{{ _('Експертність верифікаторів') }}</span>
+                <span class="hub-card__desc">{{ _('Збіг визначень з остаточним рішенням серії, за людьми або за видами.') }}</span>
+            </a>
+            {% endif %}
+
+            {% if can_export %}
+            <a class="hub-card" href="{{ url_for('camera_traps.ct_data_export', lang_code=g.lang_code) }}">
+                <span class="hub-card__icon">📥</span>
+                <span class="hub-card__title">{{ _('Експорт даних') }}</span>
+                <span class="hub-card__desc">{{ _('Завантажити відфільтровані дані у форматах CSV / Darwin Core.') }}</span>
+            </a>
+            {% endif %}
+
+        </div>
+    </section>
+    {% endif %}
+
     {# ── ANALYTICS (available to all; some sections require authentication) ── #}
     <section class="hub-section">
         <h2 class="hub-section-title">{{ _('Аналітика') }}</h2>
@@ -107,88 +189,6 @@
 
         </div>
     </section>
-
-    {# ── WORK (authenticated users with appropriate roles only) ── #}
-    {% if can_identify or can_upload or can_manage or can_export %}
-    <section class="hub-section">
-        <h2 class="hub-section-title">{{ _('Робота') }}</h2>
-        <div class="hub-grid">
-
-            {% if can_identify %}
-            <a class="hub-card" href="{{ url_for('camera_traps.identify', lang_code=g.lang_code) }}">
-                <span class="hub-card__icon">🔍</span>
-                <span class="hub-card__title">{{ _('Ідентифікація') }}</span>
-                <span class="hub-card__desc">{{ _('Визначення видів на нових серіях фото.') }}</span>
-            </a>
-            {% endif %}
-
-            {% if can_upload %}
-            <a class="hub-card" href="{{ url_for('camera_traps.upload_fast', lang_code=g.lang_code) }}">
-                <span class="hub-card__icon">📤</span>
-                <span class="hub-card__title">{{ _('Завантаження') }}</span>
-                <span class="hub-card__desc">{{ _('Додати фото з пасток до бази даних.') }}</span>
-            </a>
-
-            <a class="hub-card" href="{{ url_for('camera_traps.import_classification', lang_code=g.lang_code) }}">
-                <span class="hub-card__icon">🧠</span>
-                <span class="hub-card__title">{{ _('Імпорт класифікації') }}</span>
-                <span class="hub-card__desc">{{ _('Накласти результати локального DeepFaune (CSV) на фото локації.') }}</span>
-            </a>
-            {% endif %}
-
-            {# Managers and admins, like the route. Outside the can_upload block
-               because that flag is the manager role, and an admin who is not
-               also a manager must still reach the page. #}
-            {% if can_upload or is_admin %}
-            <a class="hub-card" href="{{ url_for('camera_traps.upload_video', lang_code=g.lang_code) }}">
-                <span class="hub-card__icon">🎞️</span>
-                <span class="hub-card__title">{{ _('Завантаження відео') }}</span>
-                <span class="hub-card__desc">{{ _('Відео ріжеться на кадри у браузері й лягає в базу як серія фото.') }}</span>
-            </a>
-            {% endif %}
-
-            {% if can_manage %}
-            <a class="hub-card" href="{{ url_for('camera_traps.service_plan', lang_code=g.lang_code) }}">
-                <span class="hub-card__icon">🔋</span>
-                <span class="hub-card__title">{{ _('План обслуговування') }}</span>
-                <span class="hub-card__desc">{{ _('Які фотопастки пора обслуговувати: карта, дати візитів та експорт у KML.') }}</span>
-            </a>
-            <a class="hub-card" href="{{ url_for('camera_traps.manage_locations', lang_code=g.lang_code) }}">
-                <span class="hub-card__icon">📍</span>
-                <span class="hub-card__title">{{ _('Локації') }}</span>
-                <span class="hub-card__desc">{{ _('Керування точками встановлення пасток.') }}</span>
-            </a>
-            <a class="hub-card" href="{{ url_for('camera_traps.manage_deployments', lang_code=g.lang_code) }}">
-                <span class="hub-card__icon">🎥</span>
-                <span class="hub-card__title">{{ _('Деплойменти') }}</span>
-                <span class="hub-card__desc">{{ _('Редагування даних встановлень та контролю якості.') }}</span>
-            </a>
-            <a class="hub-card" href="{{ url_for('camera_traps.data_quality', lang_code=g.lang_code) }}">
-                <span class="hub-card__icon">✅</span>
-                <span class="hub-card__title">{{ _('Якість даних') }}</span>
-                <span class="hub-card__desc">{{ _('Карта та графіки контролю якості деплойментів.') }}</span>
-            </a>
-            {% endif %}
-
-            {% if can_manage or is_admin %}
-            <a class="hub-card" href="{{ url_for('camera_traps.expertise', lang_code=g.lang_code) }}">
-                <span class="hub-card__icon">🎯</span>
-                <span class="hub-card__title">{{ _('Експертність верифікаторів') }}</span>
-                <span class="hub-card__desc">{{ _('Збіг визначень з остаточним рішенням серії, за людьми або за видами.') }}</span>
-            </a>
-            {% endif %}
-
-            {% if can_export %}
-            <a class="hub-card" href="{{ url_for('camera_traps.ct_data_export', lang_code=g.lang_code) }}">
-                <span class="hub-card__icon">📥</span>
-                <span class="hub-card__title">{{ _('Експорт даних') }}</span>
-                <span class="hub-card__desc">{{ _('Завантажити відфільтровані дані у форматах CSV / Darwin Core.') }}</span>
-            </a>
-            {% endif %}
-
-        </div>
-    </section>
-    {% endif %}
 
     {# ── ADMINISTRATION (admin only) ── #}
     {% if is_admin %}
