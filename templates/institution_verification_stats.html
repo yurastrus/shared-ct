@@ -1,0 +1,286 @@
+{% extends "ct_base.html" %}
+
+{% block title %}{{ _('Статистика верифікацій') }}: {{ inst_name }}{% endblock %}
+
+{% block ct_head_extra %}
+<style>
+    .vs-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    .vs-table th, .vs-table td { padding: 8px 12px; border-bottom: 1px solid #e0e0e0; text-align: right; }
+    .vs-table th:nth-child(2), .vs-table td:nth-child(2),
+    .vs-table th:first-child, .vs-table td:first-child { text-align: left; }
+    .vs-table th { cursor: pointer; user-select: none; white-space: nowrap; }
+    .vs-table th.sorted-asc::after { content: " \25B2"; }
+    .vs-table th.sorted-desc::after { content: " \25BC"; }
+    .vs-table tbody tr:hover { background: #f6f8fa; }
+    .col-total { font-weight: 600; }
+    .chart-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .vs-cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 4px; }
+    .vs-card { flex: 1 1 150px; min-width: 0; background: #f6f8fa; border: 1px solid #e0e0e0;
+               border-radius: 8px; padding: 10px 14px; text-align: center; }
+    .vs-card .num { font-size: 1.45rem; font-weight: 700; color: #0d6efd; }
+    .vs-card .lbl { font-size: 0.85rem; color: #555; margin-top: 2px; }
+    .vs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; margin-top: 12px; }
+    .vs-chart { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px 14px; min-width: 0; }
+    .vs-chart h3 { font-size: 1.05rem; margin: 0 0 4px; }
+    .vs-chart .hint { font-size: 0.82rem; color: #666; margin: 0 0 8px; }
+    .vs-chart .box { position: relative; height: 280px; }
+    .vs-chart.wide { grid-column: 1 / -1; }
+    .vs-chart.wide .box { height: 320px; }
+    .heat { border-collapse: collapse; font-size: 0.72rem; width: 100%; table-layout: fixed; }
+    .heat th { font-weight: 500; color: #555; padding: 2px; text-align: center; }
+    .heat th.row { text-align: left; width: 34px; }
+    .heat td { height: 22px; text-align: center; border: 1px solid #fff; color: #222; }
+    @media (max-width: 560px) { .vs-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block ct_content %}
+{% set s = stats.summary %}
+<div class="container">
+    <div class="dashboard-wrapper">
+
+        <div class="page-header">
+            <p><a href="{{ url_for('camera_traps.institution_stats', lang_code=g.lang_code) }}">&larr; {{ _('Усі установи') }}</a></p>
+            <h1>{{ _('Статистика верифікацій') }}: {{ inst_name }}</h1>
+            <h4>{{ _('Хто, що і коли перевіряє. Одна перевірка означає, що одна людина визначила одну серію. Час київський, за моментом верифікації.') }}</h4>
+        </div>
+
+        <div class="dashboard-section" style="margin-top: 20px;">
+            <div class="chart-toolbar">
+                {% for m, label in [('user', _('По людях')), ('species', _('По видах'))] %}
+                <a class="btn btn-sm {% if mode == m %}btn-primary active{% else %}btn-secondary{% endif %}"
+                   {% if mode == m %}aria-current="true"{% endif %}
+                   href="{{ url_for('camera_traps.institution_verification_stats', lang_code=g.lang_code, institution_id=institution_id, group=m, period=period) }}">{{ label }}</a>
+                {% endfor %}
+            </div>
+            {% if stats.rows %}
+            {% if mode == 'species' %}
+            <p>{{ _('Серії, у яких хоча б одна людина назвала вид. Серія з кількома видами рахується в кожного з них.') }}</p>
+            {% endif %}
+            <div class="table-scroll">
+            <table class="vs-table" id="vs-table">
+                <thead>
+                    <tr>
+                        <th data-type="num">#</th>
+                        <th data-type="text">{% if mode == 'species' %}{{ _('Вид') }}{% elif show_full_name %}{{ _('Учасник') }}{% else %}{{ _('Нікнейм') }}{% endif %}</th>
+                        <th data-type="num">{{ _('Сьогодні') }}</th>
+                        <th data-type="num">{{ _('Тиждень') }}</th>
+                        <th data-type="num">{{ _('Місяць') }}</th>
+                        <th data-type="num">{{ _('Рік') }}</th>
+                        <th data-type="num" class="sorted-desc">{{ _('Усього') }}</th>
+                        {% if mode == 'user' %}
+                        <th data-type="num" title="{{ _('Дні, коли людина перевірила хоча б одну серію') }}">{{ _('Активних днів') }}</th>
+                        <th data-type="num" title="{{ _('Скільки серій у середньому за активний день') }}">{{ _('Серій за день') }}</th>
+                        {% else %}
+                        <th data-type="num" title="{{ _('Скільки людей називали цей вид') }}">{{ _('Верифікаторів') }}</th>
+                        {% endif %}
+                        <th data-type="text">{{ _('Остання') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in stats.rows %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ r.name }}</td>
+                        <td>{{ r.d_today }}</td>
+                        <td>{{ r.d_week }}</td>
+                        <td>{{ r.d_month }}</td>
+                        <td>{{ r.d_year }}</td>
+                        <td class="col-total">{{ r.total }}</td>
+                        {% if mode == 'user' %}
+                        <td>{{ r.active_days }}</td>
+                        <td>{{ r.per_day }}</td>
+                        {% else %}
+                        <td>{{ r.verifiers }}</td>
+                        {% endif %}
+                        <td>{{ r.last }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% else %}
+            <div class="info-message">{{ _('Немає даних про верифікації в межах вашого доступу.') }}</div>
+            {% endif %}
+        </div>
+
+        {% if stats.rows %}
+        <div class="dashboard-section" style="margin-top: 28px;">
+            <h2>{{ _('Аналітика') }}</h2>
+            <div class="chart-toolbar">
+                <span>{{ _('Період:') }}</span>
+                {% for p in period_options %}
+                <a class="btn btn-sm {% if period == p %}btn-primary active{% else %}btn-secondary{% endif %}"
+                   href="{{ url_for('camera_traps.institution_verification_stats', lang_code=g.lang_code, institution_id=institution_id, group=mode, period=p) }}">
+                    {{ _('%(n)s дн.', n=p) if p else _('Увесь час') }}
+                </a>
+                {% endfor %}
+            </div>
+
+            <div class="vs-cards">
+                <div class="vs-card"><div class="num">{{ s.votes }}</div><div class="lbl">{{ _('Перевірок серій') }}</div></div>
+                <div class="vs-card"><div class="num">{{ s.series }}</div><div class="lbl">{{ _('Різних серій') }}</div></div>
+                <div class="vs-card"><div class="num">{{ s.verifiers }}</div><div class="lbl">{{ _('Активних верифікаторів') }}</div></div>
+                <div class="vs-card"><div class="num">{{ s.active_days }}</div><div class="lbl">{{ _('Днів з верифікацією') }}</div></div>
+                <div class="vs-card"><div class="num">{{ s.per_active_day }}</div><div class="lbl">{{ _('Перевірок за активний день') }}</div></div>
+                <div class="vs-card" title="{{ _('Медіана днів від завантаження серії до першого голосу') }}">
+                    <div class="num">{{ s.median_first_days if s.median_first_days is not none else '–' }}</div>
+                    <div class="lbl">{{ _('Днів до першого голосу (медіана)') }}</div></div>
+                <div class="vs-card" title="{{ _('Медіана днів від завантаження до голосу, який закрив серію') }}">
+                    <div class="num">{{ s.median_close_days if s.median_close_days is not none else '–' }}</div>
+                    <div class="lbl">{{ _('Днів до закриття (медіана)') }}</div></div>
+                <div class="vs-card"><div class="num">{{ s.queue_total }}</div><div class="lbl">{{ _('Серій у черзі зараз') }}</div></div>
+            </div>
+
+            <div class="vs-grid">
+                <div class="vs-chart wide">
+                    <h3>{{ _('По місяцях') }}</h3>
+                    <p class="hint">{{ _('Перевірки серій за календарними місяцями, з розбивкою на найактивніших людей.') if mode == 'user' else _('Серії з видом за календарними місяцями, з розбивкою на найчастіші види.') }}</p>
+                    <div class="box"><canvas id="ch-month"></canvas></div>
+                </div>
+                <div class="vs-chart wide">
+                    <h3>{{ _('По тижнях року') }}</h3>
+                    <p class="hint">{{ _('Номер тижня ISO, роки періоду складено разом: видно сезони, коли верифікація стоїть.') }}</p>
+                    <div class="box"><canvas id="ch-week"></canvas></div>
+                </div>
+                <div class="vs-chart">
+                    <h3>{{ _('По годинах доби') }}</h3>
+                    <div class="box"><canvas id="ch-hour"></canvas></div>
+                </div>
+                <div class="vs-chart">
+                    <h3>{{ _('По днях тижня') }}</h3>
+                    <div class="box"><canvas id="ch-weekday"></canvas></div>
+                </div>
+                <div class="vs-chart wide">
+                    <h3>{{ _('День тижня × година') }}</h3>
+                    <p class="hint">{{ _('Чим темніше, тим більше перевірок. Показує звичні «вікна» роботи.') }}</p>
+                    <table class="heat" id="heat"></table>
+                </div>
+                <div class="vs-chart">
+                    <h3>{{ _('Найактивніші люди') if mode == 'user' else _('Найчастіші види') }}</h3>
+                    <div class="box"><canvas id="ch-top"></canvas></div>
+                </div>
+                <div class="vs-chart">
+                    <h3>{{ _('Швидкість') }}</h3>
+                    <p class="hint">{{ _('Скільки днів минає від завантаження серії до першого голосу і до закриття.') }}</p>
+                    <div class="box"><canvas id="ch-lag"></canvas></div>
+                </div>
+                <div class="vs-chart">
+                    <h3>{{ _('Скільки людей закрили серію') }}</h3>
+                    <p class="hint">{{ _('Серії, закриті за період. Багато серій з 3+ людьми означає, що на згоду витрачається більше голосів.') }}</p>
+                    <div class="box"><canvas id="ch-voters"></canvas></div>
+                </div>
+                <div class="vs-chart">
+                    <h3>{{ _('Черга зараз') }}</h3>
+                    <p class="hint">{{ _('Незакриті серії за кількістю людей, що вже голосували. Серії з 1-2 голосами найближчі до закриття.') }}</p>
+                    <div class="box"><canvas id="ch-queue"></canvas></div>
+                </div>
+            </div>
+            {% if s.multi_species %}
+            <p class="hint" style="margin-top: 10px;">{{ _('Перевірок із кількома видами в серії: %(n)s.', n=s.multi_species) }}</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+    // Table sorting (same behaviour as institution_stats.html).
+    var table = document.getElementById('vs-table');
+    if (table) {
+        var headers = table.querySelectorAll('thead th');
+        var tbody = table.querySelector('tbody');
+        headers.forEach(function (th, idx) {
+            th.addEventListener('click', function () {
+                var type = th.getAttribute('data-type') || 'text';
+                var asc = !th.classList.contains('sorted-asc');
+                headers.forEach(function (h) { h.classList.remove('sorted-asc', 'sorted-desc'); });
+                th.classList.add(asc ? 'sorted-asc' : 'sorted-desc');
+                var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+                rows.sort(function (a, b) {
+                    var x = a.children[idx].textContent.trim();
+                    var y = b.children[idx].textContent.trim();
+                    if (type === 'num') { x = parseFloat(x) || 0; y = parseFloat(y) || 0; return asc ? x - y : y - x; }
+                    return asc ? x.localeCompare(y) : y.localeCompare(x);
+                });
+                rows.forEach(function (r) { tbody.appendChild(r); });
+            });
+        });
+    }
+
+    var stats = {{ stats | tojson }};
+    if (!stats.rows.length || typeof Chart === 'undefined') return;
+
+    var BLUE = '#0d6efd';
+    var PALETTE = ['#0d6efd', '#198754', '#d39e00', '#6f42c1', '#dc3545', '#0dcaf0'];
+    var T = {
+        votes: {{ _('Перевірок') | tojson }},
+        other: {{ _('Інші') | tojson }},
+        first: {{ _('До першого голосу') | tojson }},
+        close: {{ _('До закриття') | tojson }},
+        series: {{ _('Серій') | tojson }},
+        days: {{ _('днів') | tojson }},
+        weekdays: {{ [_('Пн'), _('Вт'), _('Ср'), _('Чт'), _('Пт'), _('Сб'), _('Нд')] | tojson }},
+        voters: ['1', '2', '3', '4', '5+'],
+        queue: {{ [_('0 голосів'), _('1 голос'), _('2 голоси'), _('3+ голоси')] | tojson }}
+    };
+    var range = function (n, from) { var a = []; for (var i = 0; i < n; i++) a.push(String(i + (from || 0))); return a; };
+
+    function bar(id, labels, datasets, extra) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var opts = {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: datasets.length > 1 } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        };
+        if (extra) extra(opts);
+        new Chart(el.getContext('2d'), { type: 'bar', data: { labels: labels, datasets: datasets }, options: opts });
+    }
+    function one(label, data, color) { return { label: label, data: data, backgroundColor: color || BLUE, borderWidth: 0 }; }
+
+    // By month, stacked by the top groups of the selected mode.
+    var tl = stats.timeline;
+    var monthSets = tl.series.map(function (s, i) { return one(s.name, s.data, PALETTE[i % PALETTE.length]); });
+    if (tl.other) monthSets.push(one(T.other, tl.other, '#adb5bd'));
+    bar('ch-month', tl.labels, monthSets, function (o) {
+        o.scales.x = { stacked: true }; o.scales.y.stacked = true;
+        o.plugins.tooltip = { mode: 'index', intersect: false };
+    });
+
+    bar('ch-week', range(53, 1), [one(T.votes, stats.week)]);
+    bar('ch-hour', range(24), [one(T.votes, stats.hour)]);
+    bar('ch-weekday', T.weekdays, [one(T.votes, stats.weekday)]);
+
+    bar('ch-top', stats.top.map(function (t) { return t.name; }),
+        [one(stats.mode === 'user' ? T.votes : T.series, stats.top.map(function (t) { return t.count; }))],
+        function (o) { o.indexAxis = 'y'; o.scales = { x: { beginAtZero: true, ticks: { precision: 0 } } }; });
+
+    bar('ch-lag', stats.lag_labels.map(function (l) { return l + ' ' + T.days; }),
+        [one(T.first, stats.first_hist, BLUE), one(T.close, stats.close_hist, '#198754')]);
+    bar('ch-voters', T.voters, [one(T.series, stats.verifiers_per_closed, '#6f42c1')]);
+    bar('ch-queue', T.queue, [one(T.series, stats.queue, '#d39e00')]);
+
+    // Weekday x hour heatmap.
+    var heat = document.getElementById('heat');
+    if (heat) {
+        var max = stats.heat_max || 1;
+        var html = '<tr><th class="row"></th>' + range(24).map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>';
+        stats.heat.forEach(function (row, d) {
+            html += '<tr><th class="row">' + T.weekdays[d] + '</th>' + row.map(function (v, h) {
+                var a = v ? 0.12 + 0.88 * v / max : 0;
+                var color = a > 0.55 ? '#fff' : '#222';
+                return '<td style="background: rgba(13,110,253,' + a.toFixed(2) + '); color:' + color + '" title="' +
+                    T.weekdays[d] + ' ' + h + ':00, ' + T.votes + ': ' + v + '">' + (v || '') + '</td>';
+            }).join('') + '</tr>';
+        });
+        heat.innerHTML = html;
+    }
+})();
+</script>
+{% endblock %}

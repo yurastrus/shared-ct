@@ -1083,6 +1083,10 @@ def institution_stats(lang_code):
             # Derived as the remainder so the three percentages always sum to 100.
             pct_in_progress = round(100.0 - pct_verified - pct_pending, 1) if total_series else 0
             institutions_stats.append({
+                'id': r.institution_id,
+                # Detail page only for institutions the viewer has access to.
+                'can_open': bool(r.institution_id) and (
+                    is_admin or r.institution_id in user_inst_ids),
                 'name': name_map.get(r.institution_id, f"#{r.institution_id}"),
                 'd_today': r.d_today or 0,
                 'd_week': r.d_week or 0,
@@ -1143,6 +1147,89 @@ def institution_stats(lang_code):
         current_app.logger.error(f"Error in institution_stats: {str(e)}")
         flash(_('Помилка завантаження статистики установ.'), 'warning')
         return render_template('institution_stats.html', institutions_stats=[], totals=None)
+    finally:
+        close_ct_session()
+
+
+@camera_traps_bp.route('/institution-stats/<int:institution_id>')
+@login_required
+def institution_verification_stats(lang_code, institution_id):
+    """Verification activity of one institution: table by people or by species
+    (rolling windows) and charts below (by month, week of year, weekday, hour,
+    weekday x hour, speed from upload to first and closing vote, verifiers per
+    closed series, open queue by votes). Aggregation: verification_stats.py.
+
+    Access follows institution access, not just login: an admin opens any
+    institution, everyone else only one of their own
+    (ct_access.allowed_institution_ids); otherwise 404, so the page does not
+    reveal which institutions exist."""
+    from .verification_stats import (fetch_votes, fetch_series, build_verification_stats,
+                                     PERIOD_OPTIONS, DEFAULT_PERIOD, GROUP_MODES)
+    is_admin = current_user.has_role('admin')
+    user_inst_ids = ct_access.allowed_institution_ids(current_user)
+    if not is_admin and institution_id not in user_inst_ids:
+        abort(404)
+    institution = Institution.query.get(institution_id)
+    if institution is None:
+        abort(404)
+    inst_name = (institution.name_en or institution.name_uk) if g.lang_code == 'en'         else (institution.name_uk or institution.name_en)
+
+    mode = request.args.get('group', 'user')
+    if mode not in GROUP_MODES:
+        mode = 'user'
+    period = request.args.get('period', default=DEFAULT_PERIOD, type=int)
+    if period not in PERIOD_OPTIONS:
+        period = DEFAULT_PERIOD
+    show_full_name = is_admin or current_user.has_role('manager')
+
+    ct_session = get_ct_session()
+    try:
+        inst_condition, inst_params = get_institution_filter(
+            user_inst_ids, is_admin, selected_inst_id=[institution_id], table_alias='locations')
+        inst_condition_orm = text(inst_condition)
+        votes = fetch_votes(ct_session, inst_condition_orm, inst_params)
+        series = fetch_series(ct_session, inst_condition_orm, inst_params)
+        stats = build_verification_stats(
+            votes, series, datetime.now(timezone.utc), period_days=period, mode=mode)
+
+        group_ids = {r['group_id'] for r in stats['rows']}
+        if mode == 'user':
+            users = User.query.filter(User.id.in_([i for i in group_ids if i is not None])).all()                 if group_ids else []
+            name_map = {u.id: ((u.full_name or u.username) if show_full_name else u.username)
+                        for u in users}
+
+            def group_name(gid):
+                return name_map.get(gid) or _('Користувач (ID: %(id)s)', id=gid)
+        else:
+            ids = [i for i in group_ids if i is not None]
+            species = ct_session.query(Species).filter(Species.id.in_(ids)).all() if ids else []
+            name_map = {}
+            for s in species:
+                common = s.common_name_en if g.lang_code == 'en' else s.common_name_ua
+                name_map[s.id] = common or s.scientific_name
+
+            def group_name(gid):
+                if gid is None:
+                    return _('Інший вид')
+                return name_map.get(gid) or _('Вид (ID: %(id)s)', id=gid)
+
+        for row in stats['rows']:
+            row['name'] = group_name(row['group_id'])
+        for item in stats['top']:
+            item['name'] = group_name(item['group_id'])
+        for item in stats['timeline']['series']:
+            item['name'] = group_name(item['group_id'])
+
+        return render_template(
+            'institution_verification_stats.html',
+            institution_id=institution_id, inst_name=inst_name, stats=stats,
+            mode=mode, period=period, period_options=PERIOD_OPTIONS,
+            show_full_name=show_full_name,
+        )
+    except Exception as e:
+        current_app.logger.error(f"Error in institution_verification_stats: {str(e)}")
+        flash(_('Помилка завантаження статистики верифікацій.'), 'warning')
+        return redirect(url_for('camera_traps.institution_stats', lang_code=g.lang_code))
     finally:
         close_ct_session()
 

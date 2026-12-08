@@ -107,7 +107,7 @@
                 <tbody>
                     {% for inst in institutions_stats %}
                     <tr>
-                        <td>{{ inst.name }}</td>
+                        <td>{% if inst.can_open %}<a href="{{ url_for('camera_traps.institution_verification_stats', lang_code=g.lang_code, institution_id=inst.id) }}" title="{{ _('Детальна статистика верифікацій установи') }}">{{ inst.name }}</a>{% else %}{{ inst.name }}{% endif %}</td>
                         <td>{{ inst.d_today }}</td>
                         <td>{{ inst.d_week }}</td>
                         <td>{{ inst.d_month }}</td>
