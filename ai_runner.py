@@ -479,7 +479,8 @@ def get_ai_filter_options(
         ),
         agg AS (
             SELECT ap.observation_id, ap.model_id, ap.prediction_species_id,
-                   COUNT(*) AS n_frames, MAX(ap.prediction_score) AS best_score
+                   COUNT(*) AS n_frames, MAX(ap.prediction_score) AS best_score,
+                   {UNDEFINED_AGG_SQL} AS is_undefined
             FROM ai_predictions ap
             WHERE ap.observation_id = ANY(ARRAY(SELECT id FROM cand))
             GROUP BY ap.observation_id, ap.model_id, ap.prediction_species_id
@@ -487,21 +488,25 @@ def get_ai_filter_options(
         win AS (
             SELECT DISTINCT ON (agg.observation_id)
                    agg.observation_id,
-                   agg.prediction_species_id
+                   agg.model_id,
+                   agg.prediction_species_id AS species_id,
+                   agg.is_undefined
             FROM agg
             JOIN ai_models m ON m.id = agg.model_id
             LEFT JOIN ai_model_levels lvl ON lvl.id = m.level_id
             ORDER BY agg.observation_id, {SERIES_PICK_ORDER_SQL}
         ),
+        -- 'undefined' winners take the hint's fallback species (2026-12-09).
+        {UNDEFINED_FALLBACK_CTES},
         -- PERF: count per species BEFORE joining species. The planner expects
         -- ~300 prediction rows here and gets ~400k, and with species joined to
         -- `win` directly it picked a nested loop that re-read all ~52k series
         -- once per species (~+130 ms on prod, 2026-11-19). `win` is one row
         -- per series, so COUNT(*) equals the old COUNT(DISTINCT observation_id).
         per_species AS (
-            SELECT prediction_species_id, COUNT(*) AS pending_count
-            FROM win
-            GROUP BY prediction_species_id
+            SELECT species_id AS prediction_species_id, COUNT(*) AS pending_count
+            FROM win_eff
+            GROUP BY species_id
         )
         SELECT s.id,
                s.common_name_ua,
@@ -648,15 +653,22 @@ def get_observation_ai_prediction(
 
     sess = get_ct_session()
 
-    row = pick_series_prediction(
+    preds = (
         sess.query(AIPrediction, func.coalesce(AIModelLevel.accuracy_rank, 0))
         .join(AIModel, AIModel.id == AIPrediction.model_id)
         .outerjoin(AIModelLevel, AIModelLevel.id == AIModel.level_id)
         .filter(AIPrediction.observation_id == observation_id)
         .all()
     )
+    row = pick_series_prediction(preds)
     if row is None:
         return None
+    # Same test as UNDEFINED_AGG_SQL: the winning (model, no species) group
+    # holds an 'undefined' answer, even when its best frame is another label.
+    winner_undefined = row.prediction_species_id is None and any(
+        p.model_id == row.model_id and p.prediction_species_id is None
+        and (p.prediction_label or '').strip().lower() == AI_UNDEFINED_LABEL
+        for p, _rank in preds)
 
     # #35: individual count for the series = MAX(animal_count) within the WINNING
     # model (same model_id) across all photos in the series. ai_predictions is
@@ -678,7 +690,7 @@ def get_observation_ai_prediction(
     label = row.prediction_label
     species_id = row.prediction_species_id
     score = row.prediction_score
-    if species_id is None and (label or '').strip().lower() == AI_UNDEFINED_LABEL:
+    if winner_undefined:
         # 'undefined' tells the verifier nothing: show the best meaningful
         # frame answer instead (hint only; filter and export keep the series answer).
         frames = (sess.query(AIPrediction.base_label, AIPrediction.base_score,
@@ -686,7 +698,7 @@ def get_observation_ai_prediction(
                   .filter(AIPrediction.observation_id == observation_id,
                           AIPrediction.model_id == row.model_id)
                   .all())
-        fallback = undefined_hint_fallback(frames, row.top1_label, row.top1_score)
+        fallback = undefined_hint_fallback(frames)
         if fallback is not None:
             label, score = fallback
     if species_id is None and label:
@@ -737,32 +749,84 @@ AI_UNDEFINED_LABEL = 'undefined'
 _NON_MEANINGFUL_LABELS = (AI_UNDEFINED_LABEL, 'empty')
 
 
-def undefined_hint_fallback(frames, series_top1_label=None, series_top1_score=None):
-    """(label, score) for the /identify hint when the series answer is 'undefined'.
+def undefined_hint_fallback(frames):
+    """(label, score) shown instead of a series answer 'undefined', or None.
 
     ``frames``: one model's per-photo rows with base_label, base_score,
-    top1_label, top1_score. A frame's answer is its base label, or its top-1
-    when the base label is 'undefined' (as on the boxes). Among answers other
-    than 'undefined' and 'empty', the one on the most frames wins, ties by the
-    best score. No such frame → the series top-1; nothing at all → None.
+    top1_label, top1_score. Tier 1: a frame's answer is its base label, or its
+    top-1 when the base label is 'undefined' (as on the boxes). Tier 2, only
+    when tier 1 has nothing: the frames' top-1 labels. Within a tier, labels
+    other than 'undefined' and 'empty' compete: most frames, then best score,
+    then label. SQL form: UNDEFINED_FALLBACK_CTES; keep the two in step.
     """
-    groups = {}
-    for f in frames:
-        label, score = f.base_label, f.base_score
-        if not label or label.strip().lower() == AI_UNDEFINED_LABEL:
-            label, score = f.top1_label, f.top1_score
-        label = (label or '').strip().lower()
-        if not label or label in _NON_MEANINGFUL_LABELS:
-            continue
-        n, best = groups.get(label, (0, -1.0))
-        groups[label] = (n + 1, max(best, score if score is not None else -1.0))
-    if groups:
+    def pick(pairs):
+        groups = {}
+        for label, score in pairs:
+            label = (label or '').strip().lower()
+            if not label or label in _NON_MEANINGFUL_LABELS:
+                continue
+            n, best = groups.get(label, (0, -1.0))
+            groups[label] = (n + 1, max(best, score if score is not None else -1.0))
+        if not groups:
+            return None
         label, (_n, best) = max(groups.items(), key=lambda kv: (kv[1][0], kv[1][1], kv[0]))
         return label, (best if best >= 0 else None)
-    top1 = (series_top1_label or '').strip().lower()
-    if top1 and top1 not in _NON_MEANINGFUL_LABELS:
-        return top1, series_top1_score
-    return None
+
+    frames = list(frames)
+    tier1 = []
+    for f in frames:
+        if not f.base_label or f.base_label.strip().lower() == AI_UNDEFINED_LABEL:
+            tier1.append((f.top1_label, f.top1_score))
+        else:
+            tier1.append((f.base_label, f.base_score))
+    return pick(tier1) or pick((f.top1_label, f.top1_score) for f in frames)
+
+
+#: SQL form of undefined_hint_fallback for many series at once. Expects a CTE
+#: ``win`` (observation_id, model_id, species_id, is_undefined): the winning
+#: (model, species) of each series. Defines ``win_eff`` (observation_id,
+#: species_id): the winner's species, or for an unmapped 'undefined' winner the
+#: species of the fallback label (NULL when that label has none). Used by the
+#: /identify AI filter and its list counts, so they agree with the hint.
+UNDEFINED_FALLBACK_CTES = """
+    win_eff AS (
+        -- Correlated subquery, evaluated only for unmapped 'undefined' winners
+        -- (~3k of ~120k series): with `win` read once it is streamed, not
+        -- materialised (a join version cost +250 ms on prod, 2026-12-09).
+        -- Each frame gives two rows in one pass: tier 1 (base label, or top-1
+        -- when the base label is 'undefined') and tier 2 (top-1).
+        SELECT win.observation_id,
+               CASE WHEN win.species_id IS NULL AND win.is_undefined THEN (
+                   SELECT lm.species_id
+                   FROM (
+                       SELECT v.tier, lower(btrim(v.label)) AS label,
+                              COUNT(*) AS n, MAX(v.score) AS best
+                       FROM ai_predictions ap
+                       CROSS JOIN LATERAL (VALUES
+                           (1, CASE WHEN ap.base_label IS NULL
+                                      OR lower(btrim(ap.base_label)) IN ('', 'undefined')
+                                    THEN ap.top1_label ELSE ap.base_label END,
+                               CASE WHEN ap.base_label IS NULL
+                                      OR lower(btrim(ap.base_label)) IN ('', 'undefined')
+                                    THEN ap.top1_score ELSE ap.base_score END),
+                           (2, ap.top1_label, ap.top1_score)
+                       ) AS v(tier, label, score)
+                       WHERE ap.observation_id = win.observation_id
+                         AND ap.model_id = win.model_id
+                       GROUP BY v.tier, lower(btrim(v.label))
+                   ) g
+                   LEFT JOIN ai_label_map lm ON lm.label = g.label
+                   WHERE g.label IS NOT NULL AND g.label NOT IN ('', 'undefined', 'empty')
+                   ORDER BY g.tier, g.n DESC, g.best DESC NULLS LAST, g.label DESC
+                   LIMIT 1)
+               ELSE win.species_id END AS species_id
+        FROM win
+    )"""
+
+#: is_undefined column for an ``agg`` grouped by (observation, model, species).
+#: Plain equality, no lower(): stored labels are lower-case and trimmed (all
+#: 843k rows on 2026-12-09), and lower() on every row cost ~100 ms.
+UNDEFINED_AGG_SQL = "bool_or(ap.prediction_label = 'undefined')"
 
 
 def _ai_box_coords(bbox):
@@ -872,40 +936,33 @@ def _winning_prediction_subq():
     depends on the plan, and the same filter can return different series twice
     in a row.
     """
-    from sqlalchemy import select, func
-    from .models import AIPrediction
+    from sqlalchemy import Integer, column
 
     # Same rule as SERIES_PICK_ORDER_SQL: frames counted per species first,
-    # so a series is not 'empty' because one arbitrary frame was.
-    agg = (
-        select(
-            AIPrediction.observation_id.label('observation_id'),
-            AIPrediction.model_id.label('model_id'),
-            AIPrediction.prediction_species_id.label('species_id'),
-            func.count().label('n_frames'),
-            func.max(AIPrediction.prediction_score).label('best_score'),
-        )
-        .group_by(AIPrediction.observation_id, AIPrediction.model_id,
-                  AIPrediction.prediction_species_id)
-        .subquery()
-    )
-    return (
-        select(agg.c.observation_id, agg.c.species_id)
-        .select_from(agg)
-        .join(AIModel, AIModel.id == agg.c.model_id)
-        .outerjoin(AIModelLevel, AIModelLevel.id == AIModel.level_id)
-        .distinct(agg.c.observation_id)
-        .order_by(
-            agg.c.observation_id,
-            func.coalesce(AIModelLevel.accuracy_rank, 0).desc(),
-            AIModel.id.desc(),
-            (func.coalesce(agg.c.species_id, 0) == AI_EMPTY_SPECIES_ID).asc(),
-            agg.c.n_frames.desc(),
-            agg.c.best_score.desc().nullslast(),
-            agg.c.species_id.desc().nullslast(),
-        )
-        .subquery()
-    )
+    # so a series is not 'empty' because one arbitrary frame was. An unmapped
+    # 'undefined' winner takes the hint's fallback species (2026-12-09), so
+    # the filter lists the series under the species the hint names.
+    sql = text(f"""
+        WITH agg AS (
+            SELECT ap.observation_id, ap.model_id, ap.prediction_species_id,
+                   COUNT(*) AS n_frames, MAX(ap.prediction_score) AS best_score,
+                   {UNDEFINED_AGG_SQL} AS is_undefined
+            FROM ai_predictions ap
+            GROUP BY ap.observation_id, ap.model_id, ap.prediction_species_id
+        ),
+        win AS (
+            SELECT DISTINCT ON (agg.observation_id)
+                   agg.observation_id, agg.model_id,
+                   agg.prediction_species_id AS species_id, agg.is_undefined
+            FROM agg
+            JOIN ai_models m ON m.id = agg.model_id
+            LEFT JOIN ai_model_levels lvl ON lvl.id = m.level_id
+            ORDER BY agg.observation_id, {SERIES_PICK_ORDER_SQL}
+        ),
+        {UNDEFINED_FALLBACK_CTES}
+        SELECT observation_id, species_id FROM win_eff
+    """).columns(column('observation_id', Integer), column('species_id', Integer))
+    return sql.subquery('ai_win')
 
 
 def observations_subq_for_ai_group(group: str):
