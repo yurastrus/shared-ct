@@ -677,6 +677,18 @@ def get_observation_ai_prediction(
     # only when the prediction has no mapping to our Species reference.
     label = row.prediction_label
     species_id = row.prediction_species_id
+    score = row.prediction_score
+    if species_id is None and (label or '').strip().lower() == AI_UNDEFINED_LABEL:
+        # 'undefined' tells the verifier nothing: show the best meaningful
+        # frame answer instead (hint only; filter and export keep the series answer).
+        frames = (sess.query(AIPrediction.base_label, AIPrediction.base_score,
+                             AIPrediction.top1_label, AIPrediction.top1_score)
+                  .filter(AIPrediction.observation_id == observation_id,
+                          AIPrediction.model_id == row.model_id)
+                  .all())
+        fallback = undefined_hint_fallback(frames, row.top1_label, row.top1_score)
+        if fallback is not None:
+            label, score = fallback
     if species_id is None and label:
         # Safety net: the label may have got its mapping after the prediction
         # was written (May 2026: "cow", "equid" stayed NULL until a backfill).
@@ -711,7 +723,7 @@ def get_observation_ai_prediction(
     return {
         'species_id':    species_id,
         'species_label': label,
-        'score':         row.prediction_score,
+        'score':         score,
         'animal_count':  max_count if max_count is not None else row.animal_count,
         'boxes':         boxes,
     }
@@ -719,6 +731,38 @@ def get_observation_ai_prediction(
 
 #: DeepFaune label for a frame whose class score is under its threshold.
 AI_UNDEFINED_LABEL = 'undefined'
+
+
+#: Frame answers that say nothing about what is in the frame.
+_NON_MEANINGFUL_LABELS = (AI_UNDEFINED_LABEL, 'empty')
+
+
+def undefined_hint_fallback(frames, series_top1_label=None, series_top1_score=None):
+    """(label, score) for the /identify hint when the series answer is 'undefined'.
+
+    ``frames``: one model's per-photo rows with base_label, base_score,
+    top1_label, top1_score. A frame's answer is its base label, or its top-1
+    when the base label is 'undefined' (as on the boxes). Among answers other
+    than 'undefined' and 'empty', the one on the most frames wins, ties by the
+    best score. No such frame → the series top-1; nothing at all → None.
+    """
+    groups = {}
+    for f in frames:
+        label, score = f.base_label, f.base_score
+        if not label or label.strip().lower() == AI_UNDEFINED_LABEL:
+            label, score = f.top1_label, f.top1_score
+        label = (label or '').strip().lower()
+        if not label or label in _NON_MEANINGFUL_LABELS:
+            continue
+        n, best = groups.get(label, (0, -1.0))
+        groups[label] = (n + 1, max(best, score if score is not None else -1.0))
+    if groups:
+        label, (_n, best) = max(groups.items(), key=lambda kv: (kv[1][0], kv[1][1], kv[0]))
+        return label, (best if best >= 0 else None)
+    top1 = (series_top1_label or '').strip().lower()
+    if top1 and top1 not in _NON_MEANINGFUL_LABELS:
+        return top1, series_top1_score
+    return None
 
 
 def _ai_box_coords(bbox):
