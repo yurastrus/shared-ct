@@ -1034,3 +1034,19 @@ def observations_subq_for_ai_species(ai_species_id: int):
 
     win = _winning_prediction_subq()
     return select(win.c.observation_id).where(win.c.species_id == ai_species_id)
+
+
+def ai_filter_predicate(observation_id_col, ai_subq):
+    """WHERE clause "this series is in the AI filter", planned as a hash lookup.
+
+    A bare ``id IN (ai_subq)`` is pulled up into a semi-join, and Postgres
+    estimates ai_subq at ONE row (DISTINCT ON over an aggregate, then a CASE
+    filter: no statistics reach it). It then picks a nested loop that compares
+    every pending series with every row of the list: 13k series x 95k "empty"
+    series = 366M comparisons, 11 s per /identify request for institution 18
+    (production, 2026-12-10). COALESCE keeps the sublink from being pulled up,
+    so it runs once as a hashed SubPlan: 0.56 s for the same request.
+    """
+    from sqlalchemy import false, func
+
+    return func.coalesce(observation_id_col.in_(ai_subq), false())

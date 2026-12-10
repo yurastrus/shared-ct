@@ -5065,7 +5065,8 @@ def next_observation_for_identification(lang_code):
         # silently: if AI has not been used yet, the parameter is ignored.
         ai_observation_subq = None
         if ai_filter is not None:
-            from .ai_runner import is_ai_available, observations_subq_for_ai_filter
+            from .ai_runner import (ai_filter_predicate, is_ai_available,
+                                    observations_subq_for_ai_filter)
             if is_ai_available():
                 ai_observation_subq = observations_subq_for_ai_filter(ai_filter)
 
@@ -5079,7 +5080,7 @@ def next_observation_for_identification(lang_code):
         if scope_location_subq is not None:
             identify_extra_filters.append(Observation.location_id.in_(scope_location_subq))
         if ai_observation_subq is not None:
-            identify_extra_filters.append(Observation.id.in_(ai_observation_subq))
+            identify_extra_filters.append(ai_filter_predicate(Observation.id, ai_observation_subq))
 
         if review_mode:
             # In review mode show both pending and completed with identifications
@@ -5099,7 +5100,7 @@ def next_observation_for_identification(lang_code):
                 query = query.filter(Observation.location_id.in_(scope_location_subq))
 
             if ai_observation_subq is not None:
-                query = query.filter(Observation.id.in_(ai_observation_subq))
+                query = query.filter(ai_filter_predicate(Observation.id, ai_observation_subq))
 
             if exclude_obs_ids:
                 query = query.filter(Observation.id.notin_(exclude_obs_ids))
@@ -5148,7 +5149,7 @@ def next_observation_for_identification(lang_code):
                 query = query.filter(Observation.location_id.in_(scope_location_subq))
 
             if ai_observation_subq is not None:
-                query = query.filter(Observation.id.in_(ai_observation_subq))
+                query = query.filter(ai_filter_predicate(Observation.id, ai_observation_subq))
 
             query = _apply_identify_sort(query, sort_by, Observation.status == 'pending',
                                          identify_extra_filters,
@@ -7558,7 +7559,8 @@ def api_get_identification_stats(lang_code):
         # identified the selected species. Silently ignored if AI is not yet active.
         ai_observation_subq = None
         if ai_filter is not None:
-            from .ai_runner import is_ai_available, observations_subq_for_ai_filter
+            from .ai_runner import (ai_filter_predicate, is_ai_available,
+                                    observations_subq_for_ai_filter)
             if is_ai_available():
                 ai_observation_subq = observations_subq_for_ai_filter(ai_filter)
 
@@ -7578,7 +7580,7 @@ def api_get_identification_stats(lang_code):
             query = query.filter(Observation.location_id.in_(scope_location_subq))
 
         if ai_observation_subq is not None:
-            query = query.filter(Observation.id.in_(ai_observation_subq))
+            query = query.filter(ai_filter_predicate(Observation.id, ai_observation_subq))
 
         # PERF: both numbers come from ONE pass. Running query.count() and then
         # the same query again with an extra EXISTS meant scanning the whole
