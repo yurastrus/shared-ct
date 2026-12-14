@@ -59,8 +59,12 @@ def overview(lang_code):
         # here; a manager role without any managed institution has nothing to do.
         can_upload   = ct_access.manages_any(current_user)
         can_manage   = can_upload
-        can_export   = current_user.has_role('analyst')
         is_admin     = current_user.has_role('admin')
+        # Export card only for someone who can export at least one institution
+        # (same rule as the PAM hub): the analyst role alone, e.g. while the data
+        # agreement is unsigned, leaves nothing to download.
+        can_export   = is_admin or (current_user.has_role('analyst')
+                                    and bool(ct_access.export_institution_ids(current_user)))
     else:
         can_identify = can_upload = can_manage = can_export = is_admin = False
 
