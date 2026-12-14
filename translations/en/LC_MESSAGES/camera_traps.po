@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-14 11:15+0200\n"
+"POT-Creation-Date: 2026-12-14 12:04+0200\n"
 "PO-Revision-Date: 2026-06-11 00:00+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -84,8 +84,8 @@ msgstr "Favorite"
 msgid "Коментар"
 msgstr "Comment"
 
-#: app/camera_traps/gap_routes.py:167 app/camera_traps/routes.py:8682
-#: app/camera_traps/routes.py:8822
+#: app/camera_traps/gap_routes.py:167 app/camera_traps/routes.py:8710
+#: app/camera_traps/routes.py:8850
 msgid "Помилка завантаження сторінки."
 msgstr "Error loading page."
 
@@ -657,8 +657,8 @@ msgstr "Photo removed from favorites"
 #: app/camera_traps/routes.py:5998 app/camera_traps/routes.py:6183
 #: app/camera_traps/routes.py:6184 app/camera_traps/routes.py:6497
 #: app/camera_traps/routes.py:6913 app/camera_traps/routes.py:7069
-#: app/camera_traps/routes.py:7811 app/camera_traps/routes.py:7878
-#: app/camera_traps/routes.py:7963
+#: app/camera_traps/routes.py:7839 app/camera_traps/routes.py:7906
+#: app/camera_traps/routes.py:7991
 msgid "Немає доступу до цієї локації."
 msgstr "Access to this location denied."
 
@@ -690,8 +690,8 @@ msgid "Деплоймент не знайдено."
 msgstr "Deployment not found."
 
 #: app/camera_traps/routes.py:6446 app/camera_traps/routes.py:6905
-#: app/camera_traps/routes.py:6941 app/camera_traps/routes.py:7803
-#: app/camera_traps/routes.py:7870 app/camera_traps/routes.py:7955
+#: app/camera_traps/routes.py:6941 app/camera_traps/routes.py:7831
+#: app/camera_traps/routes.py:7898 app/camera_traps/routes.py:7983
 msgid "Немає доступу."
 msgstr "Access denied."
 
@@ -868,78 +868,82 @@ msgstr "Failed to start biotope auto-assignment."
 msgid "Не вдалося запустити автопризначення біотопів. Перевірте логи."
 msgstr "Failed to start biotope auto-assignment. Check the logs."
 
-#: app/camera_traps/routes.py:7504
+#: app/camera_traps/routes.py:7430
+#: app/camera_traps/templates/ct_data_export.html:16
+msgid "Немає установ, з яких вам дозволено експортувати дані фотопасток."
+msgstr "There are no institutions you are allowed to export camera-trap data from."
+
+#: app/camera_traps/routes.py:7532
 msgid "Вкажіть дати початку й завершення."
 msgstr "Enter the start and end dates."
 
-#: app/camera_traps/routes.py:7548
-#: app/camera_traps/templates/ct_data_export.html:344
+#: app/camera_traps/routes.py:7576
+#: app/camera_traps/templates/ct_data_export.html:354
 msgid "Дані за вибраними критеріями не знайдено."
 msgstr "No data found for the selected criteria."
 
-#: app/camera_traps/routes.py:7556
-#, fuzzy
+#: app/camera_traps/routes.py:7584
 msgid "Помилка на сервері при генерації файлу."
-msgstr "Server error while creating the location."
+msgstr "Server error while generating the file."
 
-#: app/camera_traps/routes.py:7750 app/camera_traps/service_plan.py:39
+#: app/camera_traps/routes.py:7778 app/camera_traps/service_plan.py:39
 msgid "Немає даних про обслуговування"
 msgstr "No maintenance data"
 
-#: app/camera_traps/routes.py:7767 app/camera_traps/service_plan.py:64
+#: app/camera_traps/routes.py:7795 app/camera_traps/service_plan.py:64
 msgid "Прогноз за кількістю фото"
 msgstr "Forecast by number of photos"
 
-#: app/camera_traps/routes.py:7769 app/camera_traps/service_plan.py:65
+#: app/camera_traps/routes.py:7797 app/camera_traps/service_plan.py:65
 #: app/camera_traps/templates/service_log.html:340
 msgid "Прогноз за часом"
 msgstr "Forecast by time"
 
-#: app/camera_traps/routes.py:7832
+#: app/camera_traps/routes.py:7860
 msgid "Не замінювались"
 msgstr "Not replaced"
 
-#: app/camera_traps/routes.py:7864 app/camera_traps/routes.py:7976
+#: app/camera_traps/routes.py:7892 app/camera_traps/routes.py:8004
 msgid "Не всі обов'язкові поля заповнені."
 msgstr "Not all required fields are filled in."
 
-#: app/camera_traps/routes.py:7919
+#: app/camera_traps/routes.py:7947
 msgid "Запис успішно додано до журналу!"
 msgstr "Record successfully added to the log!"
 
-#: app/camera_traps/routes.py:7925
+#: app/camera_traps/routes.py:7953
 msgid "Передано некоректні дані."
 msgstr "Invalid data submitted."
 
-#: app/camera_traps/routes.py:7929
+#: app/camera_traps/routes.py:7957
 msgid "Помилка сервера при збереженні запису."
 msgstr "Server error while saving the record."
 
-#: app/camera_traps/routes.py:7944
+#: app/camera_traps/routes.py:7972
 msgid "Запис не знайдено."
 msgstr "Record not found."
 
-#: app/camera_traps/routes.py:7951
+#: app/camera_traps/routes.py:7979
 msgid "Недостатньо прав для редагування цього запису."
 msgstr "Insufficient permissions to edit this record."
 
-#: app/camera_traps/routes.py:8001
+#: app/camera_traps/routes.py:8029
 msgid "Запис оновлено успішно!"
 msgstr "Record updated successfully!"
 
-#: app/camera_traps/routes.py:8005
+#: app/camera_traps/routes.py:8033
 msgid "Некоректні дані."
 msgstr "Invalid data."
 
-#: app/camera_traps/routes.py:8009
+#: app/camera_traps/routes.py:8037
 msgid "Помилка сервера."
 msgstr "Server error."
 
-#: app/camera_traps/routes.py:8024
+#: app/camera_traps/routes.py:8052
 msgid "Перерахунок статистики успішно завершено! Карта буде оновлена."
 msgstr "Statistics recalculated successfully! The map will be updated."
 
-#: app/camera_traps/routes.py:8028
+#: app/camera_traps/routes.py:8056
 msgid "Під час перерахунку сталася помилка."
 msgstr "An error occurred during recalculation."
 
@@ -2105,7 +2109,7 @@ msgid "Видалення триває..."
 msgstr "Deletion in progress..."
 
 #: app/camera_traps/templates/admin.html:572
-#: app/camera_traps/templates/ct_data_export.html:349
+#: app/camera_traps/templates/ct_data_export.html:359
 #: app/camera_traps/templates/species_detailed.html:182
 #: app/camera_traps/templates/upload.html:468
 msgid "Помилка"
@@ -2434,7 +2438,7 @@ msgid "Будь ласка, оберіть обидва регіони."
 msgstr "Please select both regions."
 
 #: app/camera_traps/templates/comparison.html:159
-#: app/camera_traps/templates/ct_data_export.html:181
+#: app/camera_traps/templates/ct_data_export.html:191
 #: app/camera_traps/templates/dashboard.html:96
 #: app/camera_traps/templates/manage_locations.html:780
 #: app/camera_traps/templates/service_log.html:242
@@ -2709,83 +2713,91 @@ msgstr "Camera traps"
 msgid "Підготовка даних для експорту - фотопастки"
 msgstr "Preparing data for export - camera traps"
 
-#: app/camera_traps/templates/ct_data_export.html:16
+#: app/camera_traps/templates/ct_data_export.html:18
+msgid "Якщо ваші права чекають підпису угоди, підпишіть її:"
+msgstr "If your rights are waiting for a signed agreement, sign it here:"
+
+#: app/camera_traps/templates/ct_data_export.html:19
+msgid "Переглянути й підписати"
+msgstr "Review and sign"
+
+#: app/camera_traps/templates/ct_data_export.html:26
 msgid "Інституції:"
 msgstr "Institutions:"
 
-#: app/camera_traps/templates/ct_data_export.html:22
+#: app/camera_traps/templates/ct_data_export.html:32
 msgid "Оберіть одну або декілька. Без вибору — всі доступні."
 msgstr "Select one or more. Leave blank — all available."
 
-#: app/camera_traps/templates/ct_data_export.html:24
+#: app/camera_traps/templates/ct_data_export.html:34
 msgid "Клас:"
 msgstr "Class:"
 
-#: app/camera_traps/templates/ct_data_export.html:25
+#: app/camera_traps/templates/ct_data_export.html:35
 msgid "Ряд:"
 msgstr "Order:"
 
-#: app/camera_traps/templates/ct_data_export.html:26
+#: app/camera_traps/templates/ct_data_export.html:36
 msgid "Родина:"
 msgstr "Family:"
 
-#: app/camera_traps/templates/ct_data_export.html:27
+#: app/camera_traps/templates/ct_data_export.html:37
 msgid "Рід:"
 msgstr "Genus:"
 
-#: app/camera_traps/templates/ct_data_export.html:29
+#: app/camera_traps/templates/ct_data_export.html:39
 msgid "Види (оберіть один або декілька):"
 msgstr "Species (select one or more):"
 
-#: app/camera_traps/templates/ct_data_export.html:32
+#: app/camera_traps/templates/ct_data_export.html:42
 msgid "Дата початку:"
 msgstr "Start date:"
 
-#: app/camera_traps/templates/ct_data_export.html:33
+#: app/camera_traps/templates/ct_data_export.html:43
 msgid "Дата завершення:"
 msgstr "End date:"
 
-#: app/camera_traps/templates/ct_data_export.html:34
+#: app/camera_traps/templates/ct_data_export.html:44
 msgid "Тип даних для експорту:"
 msgstr "Type of data for export:"
 
-#: app/camera_traps/templates/ct_data_export.html:34
+#: app/camera_traps/templates/ct_data_export.html:44
 msgid "Тільки тварини"
 msgstr "Animals only"
 
-#: app/camera_traps/templates/ct_data_export.html:34
+#: app/camera_traps/templates/ct_data_export.html:44
 msgid "Всі записи"
 msgstr "All records"
 
-#: app/camera_traps/templates/ct_data_export.html:35
+#: app/camera_traps/templates/ct_data_export.html:45
 msgid "Рівень агрегації:"
 msgstr "Aggregation level:"
 
-#: app/camera_traps/templates/ct_data_export.html:35
+#: app/camera_traps/templates/ct_data_export.html:45
 msgid "Без агрегації"
 msgstr "Without aggregation"
 
-#: app/camera_traps/templates/ct_data_export.html:35
+#: app/camera_traps/templates/ct_data_export.html:45
 msgid "Агрегувати до дня і локації"
 msgstr "Aggregate by day and location"
 
-#: app/camera_traps/templates/ct_data_export.html:35
+#: app/camera_traps/templates/ct_data_export.html:45
 msgid "Локація + інтервал незалежності"
 msgstr "Location + independence interval"
 
-#: app/camera_traps/templates/ct_data_export.html:36
+#: app/camera_traps/templates/ct_data_export.html:46
 msgid "Інтервал незалежності (хв):"
 msgstr "Independence interval (min):"
 
-#: app/camera_traps/templates/ct_data_export.html:38
+#: app/camera_traps/templates/ct_data_export.html:48
 msgid "Повнота визначення:"
 msgstr "Identification completeness:"
 
-#: app/camera_traps/templates/ct_data_export.html:40
+#: app/camera_traps/templates/ct_data_export.html:50
 msgid "Тільки завершені (досягнуто консенсусу)"
 msgstr "Completed only (consensus reached)"
 
-#: app/camera_traps/templates/ct_data_export.html:41
+#: app/camera_traps/templates/ct_data_export.html:51
 msgid ""
 "Усі з людським визначенням (конфліктні — з усіма варіантами, спільний "
 "observationID)"
@@ -2793,11 +2805,11 @@ msgstr ""
 "All with a human identification (conflicting ones — every candidate, "
 "sharing an observationID)"
 
-#: app/camera_traps/templates/ct_data_export.html:42
+#: app/camera_traps/templates/ct_data_export.html:52
 msgid "Люди + ШІ (без людини — визначення ШІ з реальним confidence)"
 msgstr "Humans + AI (no human — AI identification with the real confidence)"
 
-#: app/camera_traps/templates/ct_data_export.html:44
+#: app/camera_traps/templates/ct_data_export.html:54
 msgid ""
 "Для режимів з людськими/ШІ визначеннями агрегація недоступна — дані "
 "видаються без агрегації (групуйте за observationID, напр. у R)."
@@ -2805,37 +2817,37 @@ msgstr ""
 "Aggregation is unavailable for the human/AI modes — data is exported "
 "without aggregation (group by observationID, e.g. in R)."
 
-#: app/camera_traps/templates/ct_data_export.html:46
+#: app/camera_traps/templates/ct_data_export.html:56
 msgid "Код інституції (для DwC):"
 msgstr "Institution code (for DwC):"
 
-#: app/camera_traps/templates/ct_data_export.html:46
+#: app/camera_traps/templates/ct_data_export.html:56
 msgid "За замовчуванням: RSNR"
 msgstr "Default: RSNR"
 
-#: app/camera_traps/templates/ct_data_export.html:52
+#: app/camera_traps/templates/ct_data_export.html:62
 msgid "Підготувати дані"
 msgstr "Prepare data"
 
-#: app/camera_traps/templates/ct_data_export.html:53
+#: app/camera_traps/templates/ct_data_export.html:63
 #: app/camera_traps/templates/data_quality.html:109
 #: app/camera_traps/templates/upload_fast.html:456
 msgid "Скинути фільтри"
 msgstr "Reset filters"
 
-#: app/camera_traps/templates/ct_data_export.html:61
+#: app/camera_traps/templates/ct_data_export.html:71
 msgid "Завантажити повний CSV-файл"
 msgstr "Download full CSV file"
 
-#: app/camera_traps/templates/ct_data_export.html:62
+#: app/camera_traps/templates/ct_data_export.html:72
 msgid "Завантажити Camtrap DP (ZIP)"
 msgstr "Download Camtrap DP (ZIP)"
 
-#: app/camera_traps/templates/ct_data_export.html:65
+#: app/camera_traps/templates/ct_data_export.html:75
 msgid "Camtrap DP: метадані пакета"
 msgstr "Camtrap DP: package metadata"
 
-#: app/camera_traps/templates/ct_data_export.html:66
+#: app/camera_traps/templates/ct_data_export.html:76
 msgid ""
 "Camtrap DP (стандарт TDWG) містить розгортання (зусилля), фото і "
 "спостереження разом, тож його читають camtrapdp, camtrapR і GBIF IPT. Ті "
@@ -2847,77 +2859,77 @@ msgstr ""
 "it. Same filters as the CSV, but without aggregation: an event is a "
 "series. To keep empty frames, choose \"All records\"."
 
-#: app/camera_traps/templates/ct_data_export.html:68
+#: app/camera_traps/templates/ct_data_export.html:78
 msgid "Назва набору даних (англійською):"
 msgstr "Dataset title (in English):"
 
-#: app/camera_traps/templates/ct_data_export.html:68
+#: app/camera_traps/templates/ct_data_export.html:78
 msgid "Порожньо: згенерувати з установ і дат"
 msgstr "Empty: built from institutions and dates"
 
-#: app/camera_traps/templates/ct_data_export.html:69
+#: app/camera_traps/templates/ct_data_export.html:79
 msgid "Назва проєкту:"
 msgstr "Project title:"
 
-#: app/camera_traps/templates/ct_data_export.html:69
+#: app/camera_traps/templates/ct_data_export.html:79
 msgid "Порожньо: як назва набору"
 msgstr "Empty: same as the dataset title"
 
-#: app/camera_traps/templates/ct_data_export.html:70
+#: app/camera_traps/templates/ct_data_export.html:80
 msgid "Опис (англійською):"
 msgstr "Description (in English):"
 
-#: app/camera_traps/templates/ct_data_export.html:71
+#: app/camera_traps/templates/ct_data_export.html:81
 msgid "Дизайн вибірки:"
 msgstr "Sampling design:"
 
-#: app/camera_traps/templates/ct_data_export.html:73
+#: app/camera_traps/templates/ct_data_export.html:83
 msgid "Автоматично (з розгортань)"
 msgstr "Automatic (from deployments)"
 
-#: app/camera_traps/templates/ct_data_export.html:81
+#: app/camera_traps/templates/ct_data_export.html:91
 msgid "Ліцензія даних:"
 msgstr "Data licence:"
 
-#: app/camera_traps/templates/ct_data_export.html:87
+#: app/camera_traps/templates/ct_data_export.html:97
 msgid "Ліцензія фото:"
 msgstr "Photo licence:"
 
-#: app/camera_traps/templates/ct_data_export.html:107
+#: app/camera_traps/templates/ct_data_export.html:117
 msgid "Всі доступні інституції"
 msgstr "All available institutions"
 
-#: app/camera_traps/templates/ct_data_export.html:172
+#: app/camera_traps/templates/ct_data_export.html:182
 msgid "Всі класи"
 msgstr "All classes"
 
-#: app/camera_traps/templates/ct_data_export.html:173
+#: app/camera_traps/templates/ct_data_export.html:183
 msgid "Всі ряди"
 msgstr "All orders"
 
-#: app/camera_traps/templates/ct_data_export.html:174
+#: app/camera_traps/templates/ct_data_export.html:184
 msgid "Всі родини"
 msgstr "All families"
 
-#: app/camera_traps/templates/ct_data_export.html:175
+#: app/camera_traps/templates/ct_data_export.html:185
 msgid "Всі роди"
 msgstr "All genera"
 
-#: app/camera_traps/templates/ct_data_export.html:176
+#: app/camera_traps/templates/ct_data_export.html:186
 msgid "Всі види"
 msgstr "All species"
 
-#: app/camera_traps/templates/ct_data_export.html:308
-#: app/camera_traps/templates/ct_data_export.html:357
+#: app/camera_traps/templates/ct_data_export.html:318
+#: app/camera_traps/templates/ct_data_export.html:367
 msgid "Будь ласка, оберіть хоча б один таксон."
 msgstr "Please select at least one taxon."
 
-#: app/camera_traps/templates/ct_data_export.html:320
+#: app/camera_traps/templates/ct_data_export.html:330
 #, python-brace-format
 msgid "Попередній перегляд (перші 20 записів з ${data.total_count})"
 msgstr "Preview (first 20 records out of ${data.total_count})"
 
-#: app/camera_traps/templates/ct_data_export.html:350
+#: app/camera_traps/templates/ct_data_export.html:360
 msgid "Помилка завантаження даних:"
 msgstr "Error loading data:"
 

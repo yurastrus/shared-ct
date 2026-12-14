@@ -723,7 +723,10 @@ def fetch_and_build(out, filters, meta, media_url, tz_name=None):
     params = {'start_date': filters.get('start_date'), 'end_date': filters.get('end_date'),
               'min_ts': f'{MIN_VALID_YEAR}-01-01'}
     inst_cond = ''
-    if filters.get('institution_ids'):
+    inst_ids = filters.get('institution_ids')
+    if inst_ids is not None and not list(inst_ids):
+        inst_cond = 'AND FALSE'  # empty list = no institution, never "everything"
+    elif inst_ids:
         inst_cond = """AND EXISTS (SELECT 1 FROM location_institutions li
                                    WHERE li.location_id = l.id
                                      AND li.institution_id = ANY(:inst_ids))"""

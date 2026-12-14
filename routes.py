@@ -7295,9 +7295,14 @@ def ct_data_export(lang_code):
         else:
             sort_key = (lambda i: i.name_en or i.name_uk) if lang_code == 'en' else (lambda i: i.name_uk)
             user_institutions = sorted(ct_access.export_institutions(current_user), key=sort_key)
+        sign_url = None
+        if not is_admin and not user_institutions \
+                and 'agreements.sign' in current_app.view_functions:
+            sign_url = url_for('agreements.sign', lang_code=lang_code)  # host biomon only
         return render_template('ct_data_export.html',
                                user_institutions=user_institutions,
-                               is_admin=is_admin)
+                               is_admin=is_admin,
+                               sign_url=sign_url)
     except Exception as e:
         current_app.logger.error(f"Error loading CT Data export page: {e}", exc_info=True)
         flash('Помилка завантаження сторінки експорту.', 'danger')
@@ -7408,11 +7413,30 @@ def _get_export_institution_ids():
         return None if is_admin else list(allowed_ids)
 
 
+def _export_forbidden():
+    """True for a non-admin with camera-trap export in no institution at all.
+
+    Such a request must get nothing. Before 2026-12-14 the empty institution
+    list reached the SQL builder as "no filter" and exported every
+    institution's records (seen when the host withholds rights until an
+    agreement is signed, but true for any analyst without export flags).
+    """
+    if current_user.has_role('admin'):
+        return False
+    return not ct_access.export_institution_ids(current_user)
+
+
+def _no_export_message():
+    return _('Немає установ, з яких вам дозволено експортувати дані фотопасток.')
+
+
 @camera_traps_bp.route('/api/data-preview')
 @login_required
 @role_required('analyst')
 def api_ct_data_preview(lang_code):
     """API for previewing camera-trap occurrence data."""
+    if _export_forbidden():
+        return jsonify({'error': _no_export_message()}), 403
     try:
         filters = {
             'species_ids': [int(sid) for sid in request.args.get('species_ids', '').split(',') if sid],
@@ -7446,6 +7470,8 @@ def api_ct_data_preview(lang_code):
 @role_required('analyst')
 def api_ct_data_download(lang_code):
     """Download camera-trap occurrence data as a CSV file."""
+    if _export_forbidden():
+        return _no_export_message(), 403
     try:
         filters = {
             'species_ids': [int(sid) for sid in request.args.get('species_ids', '').split(',') if sid],
@@ -7500,6 +7526,8 @@ def api_ct_data_download_camtrap_dp(lang_code):
     from flask import send_file
     from .camtrap_dp import NoData, fetch_and_build
     args = request.args
+    if _export_forbidden():
+        return _no_export_message(), 403
     if not args.get('start_date') or not args.get('end_date'):
         return _('Вкажіть дати початку й завершення.'), 400
     try:

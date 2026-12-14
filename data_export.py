@@ -126,8 +126,13 @@ def get_ct_occurrence_data(filters, limit=None, return_rows=False):
                 export_mode = 'consensus'
 
             # --- Institution filter ---
+            # None = no restriction (admin). An EMPTY list means "no institution
+            # at all" and must yield no rows: treating it as "no filter" exported
+            # every institution's data to an analyst without export rights.
             institution_ids = filters.get('institution_ids')
-            if institution_ids:
+            if institution_ids is not None and not list(institution_ids):
+                inst_cond = "AND FALSE"
+            elif institution_ids:
                 inst_cond = """
                     AND EXISTS (
                         SELECT 1 FROM location_institutions li_exp
