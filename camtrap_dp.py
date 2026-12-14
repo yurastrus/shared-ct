@@ -510,10 +510,10 @@ def build_datapackage(meta, deployments, locations, taxa, tz_name):
         f"{t_start.isoformat()} to {t_end.isoformat()}")
 
     contributors = []
-    for inst in institutions:
-        if inst.get('name'):
-            contributors.append({'title': inst['name'], 'role': 'rightsHolder',
-                                 'organization': inst['name']})
+    for org in institutions:
+        if org.get('name'):
+            contributors.append({'title': org['name'], 'role': 'rightsHolder',
+                                 'organization': org['name']})
     if meta.get('contact_name'):
         contact = {'title': meta['contact_name'], 'role': 'contact'}
         if meta.get('contact_email'):
