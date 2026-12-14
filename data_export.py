@@ -63,11 +63,14 @@ def _build_qc_exclusion_cond(qc_exclude, obs_alias='o'):
         )"""
 
 
-def get_ct_occurrence_data(filters, limit=None):
+def get_ct_occurrence_data(filters, limit=None, return_rows=False):
     """Fetch camera-trap occurrence rows (Darwin Core-style) plus a total count.
 
     Returns:
-        dict: ``{'data': [...], 'total_count': N}``.
+        dict: ``{'data': [...], 'total_count': N}``; with ``return_rows`` the
+        raw producer rows instead: ``{'rows': [dict], 'user_map': {id: name},
+        'total_count': N}`` (Camtrap DP export, camtrap_dp.py, builds its own
+        columns from the same records).
 
     Args:
         filters: may include ``institution_ids`` (list[int]) to restrict to those
@@ -445,6 +448,10 @@ def get_ct_occurrence_data(filters, limit=None):
                 # Query the main database for the identifiers' display names.
                 users = User.query.filter(User.id.in_(list(all_user_ids))).all()
                 user_map = {u.id: u.full_name for u in users}
+
+            if return_rows:
+                return {'rows': [dict(r) for r in db_result], 'user_map': user_map,
+                        'total_count': total_count}
 
             institution_code = filters.get('institution_code', 'WNBO-CT')
             occurrence_data = []

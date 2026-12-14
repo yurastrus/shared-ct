@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-08 15:38+0200\n"
+"POT-Creation-Date: 2026-12-14 11:15+0200\n"
 "PO-Revision-Date: 2026-06-11 00:00+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uk\n"
@@ -85,8 +85,8 @@ msgstr ""
 msgid "Коментар"
 msgstr ""
 
-#: app/camera_traps/gap_routes.py:167 app/camera_traps/routes.py:8609
-#: app/camera_traps/routes.py:8749
+#: app/camera_traps/gap_routes.py:167 app/camera_traps/routes.py:8682
+#: app/camera_traps/routes.py:8822
 msgid "Помилка завантаження сторінки."
 msgstr ""
 
@@ -106,8 +106,8 @@ msgid ""
 "не можна."
 msgstr ""
 
-#: app/camera_traps/report_routes.py:219 app/camera_traps/routes.py:6614
-#: app/camera_traps/routes.py:6998
+#: app/camera_traps/report_routes.py:219 app/camera_traps/routes.py:6616
+#: app/camera_traps/routes.py:7000
 msgid "Немає доступу до цієї установи."
 msgstr ""
 
@@ -151,7 +151,7 @@ msgid "Невідомо"
 msgstr ""
 
 #: app/camera_traps/routes.py:238 app/camera_traps/routes.py:266
-#: app/camera_traps/routes.py:4677 app/camera_traps/routes.py:4974
+#: app/camera_traps/routes.py:4678 app/camera_traps/routes.py:4975
 msgid "Серію не знайдено."
 msgstr ""
 
@@ -160,8 +160,8 @@ msgid "Серію позначено на повторний розгляд."
 msgstr ""
 
 #: app/camera_traps/routes.py:249
-#: app/camera_traps/templates/identification.html:1997
-#: app/camera_traps/templates/identification.html:1998
+#: app/camera_traps/templates/identification.html:2001
+#: app/camera_traps/templates/identification.html:2002
 msgid "Помилка позначення серії."
 msgstr ""
 
@@ -256,8 +256,8 @@ msgstr ""
 msgid "Помилка завантаження сторінки аналізу поведінки."
 msgstr ""
 
-#: app/camera_traps/routes.py:2755 app/camera_traps/routes.py:3100
-#: app/camera_traps/routes.py:3299 app/camera_traps/templates/upload.html:233
+#: app/camera_traps/routes.py:2756 app/camera_traps/routes.py:3101
+#: app/camera_traps/routes.py:3300 app/camera_traps/templates/upload.html:233
 #: app/camera_traps/templates/upload.html:348
 #: app/camera_traps/templates/upload_fast.html:557
 #: app/camera_traps/templates/upload_fast.html:714
@@ -266,649 +266,662 @@ msgstr ""
 msgid "-- Будь ласка, виберіть --"
 msgstr ""
 
-#: app/camera_traps/routes.py:2755 app/camera_traps/routes.py:3102
-#: app/camera_traps/routes.py:3301 app/camera_traps/templates/upload.html:364
+#: app/camera_traps/routes.py:2756 app/camera_traps/routes.py:3103
+#: app/camera_traps/routes.py:3302 app/camera_traps/templates/upload.html:364
 #: app/camera_traps/templates/upload_fast.html:719
 #: app/camera_traps/templates/upload_video.html:119
 #: app/camera_traps/templates/upload_video.html:502
 msgid "*** СТВОРИТИ НОВЕ МІСЦЕ ***"
 msgstr ""
 
-#: app/camera_traps/routes.py:2838 app/camera_traps/routes.py:3059
-#: app/camera_traps/routes.py:3203
+#: app/camera_traps/routes.py:2839 app/camera_traps/routes.py:3060
+#: app/camera_traps/routes.py:3204
 msgid "Batch не знайдено"
 msgstr ""
 
-#: app/camera_traps/routes.py:2840
+#: app/camera_traps/routes.py:2841
 msgid "Локація не відповідає batch"
 msgstr ""
 
-#: app/camera_traps/routes.py:2842 app/camera_traps/routes.py:2858
-#: app/camera_traps/routes.py:5947
+#: app/camera_traps/routes.py:2843 app/camera_traps/routes.py:2859
+#: app/camera_traps/routes.py:5949
 msgid "Ви не керуєте цією локацією."
 msgstr ""
 
-#: app/camera_traps/routes.py:2874
+#: app/camera_traps/routes.py:2875
 msgid "Location ID is required"
 msgstr ""
 
-#: app/camera_traps/routes.py:2889
+#: app/camera_traps/routes.py:2890
 msgid "Некоректний зсув часу"
 msgstr ""
 
-#: app/camera_traps/routes.py:2901
+#: app/camera_traps/routes.py:2902
 #, python-format
 msgid ""
 "Недостатньо місця у сховищі — потрібно щонайменше %(min)s МБ вільного "
 "простору."
 msgstr ""
 
-#: app/camera_traps/routes.py:2922
+#: app/camera_traps/routes.py:2923
 msgid "Batch створено успішно"
 msgstr ""
 
-#: app/camera_traps/routes.py:2929 app/camera_traps/templates/upload.html:635
+#: app/camera_traps/routes.py:2930 app/camera_traps/templates/upload.html:635
 msgid "Помилка створення batch"
 msgstr ""
 
-#: app/camera_traps/routes.py:2963 app/camera_traps/routes.py:3424
-#: app/camera_traps/routes.py:3463 app/camera_traps/routes.py:3492
-#: app/camera_traps/routes.py:3534
+#: app/camera_traps/routes.py:2964 app/camera_traps/routes.py:3425
+#: app/camera_traps/routes.py:3464 app/camera_traps/routes.py:3493
+#: app/camera_traps/routes.py:3535
 msgid "Відсутні обов'язкові параметри"
 msgstr ""
 
-#: app/camera_traps/routes.py:2968 app/camera_traps/routes.py:3642
+#: app/camera_traps/routes.py:2969 app/camera_traps/routes.py:3643
 msgid "Файл не передано"
 msgstr ""
 
-#: app/camera_traps/routes.py:2991
+#: app/camera_traps/routes.py:2992
 msgid "Файл успішно завантажено"
 msgstr ""
 
-#: app/camera_traps/routes.py:3006
+#: app/camera_traps/routes.py:3007
 msgid "Помилка обробки файлу"
 msgstr ""
 
-#: app/camera_traps/routes.py:3018 app/camera_traps/routes.py:3192
+#: app/camera_traps/routes.py:3019 app/camera_traps/routes.py:3193
 msgid "Необхідний ID для batch"
 msgstr ""
 
-#: app/camera_traps/routes.py:3030
+#: app/camera_traps/routes.py:3031
 msgid "Batch успішно завершено та згруповано в серії"
 msgstr ""
 
-#: app/camera_traps/routes.py:3042
+#: app/camera_traps/routes.py:3043
 msgid "Помилка завершення batch"
 msgstr ""
 
-#: app/camera_traps/routes.py:3066
+#: app/camera_traps/routes.py:3067
 msgid "Помилка отримання статусу batch"
 msgstr ""
 
-#: app/camera_traps/routes.py:3207
+#: app/camera_traps/routes.py:3208
 #, python-format
 msgid "Batch у стані '%(s)s', фіналізація неможлива"
 msgstr ""
 
-#: app/camera_traps/routes.py:3222
+#: app/camera_traps/routes.py:3223
 msgid "Групування запущено у фоні. Очікуйте..."
 msgstr ""
 
-#: app/camera_traps/routes.py:3229
+#: app/camera_traps/routes.py:3230
 msgid "Помилка фіналізації batch"
 msgstr ""
 
-#: app/camera_traps/routes.py:3257
+#: app/camera_traps/routes.py:3258
 msgid "Помилка отримання списку файлів"
 msgstr ""
 
-#: app/camera_traps/routes.py:3337
+#: app/camera_traps/routes.py:3338
 msgid "Кадри не передано"
 msgstr ""
 
-#: app/camera_traps/routes.py:3357
+#: app/camera_traps/routes.py:3358
 msgid "Вкажіть назву камери"
 msgstr ""
 
-#: app/camera_traps/routes.py:3368
+#: app/camera_traps/routes.py:3369
 msgid "Невірний формат дати й часу"
 msgstr ""
 
-#: app/camera_traps/routes.py:3393
+#: app/camera_traps/routes.py:3394
 msgid ""
 "Ця камера друкує час просто поверх зображення, а не на окремій смузі. "
 "Така розкладка поки не читається."
 msgstr ""
 
-#: app/camera_traps/routes.py:3401
+#: app/camera_traps/routes.py:3402
 #: app/camera_traps/templates/upload_video.html:826
 msgid "Помилка калібрування"
 msgstr ""
 
-#: app/camera_traps/routes.py:3444
+#: app/camera_traps/routes.py:3445
 msgid "Помилка читання часу зйомки"
 msgstr ""
 
-#: app/camera_traps/routes.py:3512
+#: app/camera_traps/routes.py:3513
 msgid ""
 "Неправдоподібний час початку: рік раніше 2005 або дата в майбутньому. "
 "Перевірте годинник камери."
 msgstr ""
 
-#: app/camera_traps/routes.py:3565
+#: app/camera_traps/routes.py:3566
 msgid "Помилка обробки кадру"
 msgstr ""
 
-#: app/camera_traps/routes.py:3611
+#: app/camera_traps/routes.py:3612
 msgid "-- Будь ласка, виберіть локацію --"
 msgstr ""
 
-#: app/camera_traps/routes.py:3653 app/camera_traps/routes.py:3681
-#: app/camera_traps/routes.py:3717 app/camera_traps/routes.py:3747
+#: app/camera_traps/routes.py:3654 app/camera_traps/routes.py:3682
+#: app/camera_traps/routes.py:3718 app/camera_traps/routes.py:3748
 #: app/camera_traps/templates/import_classification.html:179
 msgid "Оберіть локацію"
 msgstr ""
 
-#: app/camera_traps/routes.py:3668 app/camera_traps/routes.py:3732
+#: app/camera_traps/routes.py:3669 app/camera_traps/routes.py:3733
 msgid "Помилка прев’ю імпорту"
 msgstr ""
 
-#: app/camera_traps/routes.py:3686
+#: app/camera_traps/routes.py:3687
 #: app/camera_traps/templates/import_classification.html:189
 msgid "Оберіть рівень моделі"
 msgstr ""
 
-#: app/camera_traps/routes.py:3695
+#: app/camera_traps/routes.py:3696
 msgid "Недопустимий рівень моделі"
 msgstr ""
 
-#: app/camera_traps/routes.py:3704
+#: app/camera_traps/routes.py:3705
 msgid "Помилка імпорту класифікації"
 msgstr ""
 
-#: app/camera_traps/routes.py:3752
+#: app/camera_traps/routes.py:3753
 #: app/camera_traps/templates/import_classification.html:186
 msgid "Оберіть верифікатора"
 msgstr ""
 
-#: app/camera_traps/routes.py:3755
+#: app/camera_traps/routes.py:3756
 msgid "Недопустимий верифікатор"
 msgstr ""
 
-#: app/camera_traps/routes.py:3769
+#: app/camera_traps/routes.py:3770
 msgid "Помилка імпорту верифікацій"
 msgstr ""
 
-#: app/camera_traps/routes.py:3791
+#: app/camera_traps/routes.py:3792
 msgid "Спостереження або фотографію не знайдено."
 msgstr ""
 
-#: app/camera_traps/routes.py:3798
+#: app/camera_traps/routes.py:3799
 msgid "У цьому спостереженні немає фотографій."
 msgstr ""
 
-#: app/camera_traps/routes.py:3826
+#: app/camera_traps/routes.py:3827
 #, python-format
 msgid "Верифікатор %(n)d"
 msgstr ""
 
-#: app/camera_traps/routes.py:3855
+#: app/camera_traps/routes.py:3856
 msgid "Помилка завантаження фотографії."
 msgstr ""
 
-#: app/camera_traps/routes.py:4191
+#: app/camera_traps/routes.py:4192
 msgid "зростаючий тренд"
 msgstr ""
 
-#: app/camera_traps/routes.py:4192
+#: app/camera_traps/routes.py:4193
 msgid "спадний тренд"
 msgstr ""
 
-#: app/camera_traps/routes.py:4193
+#: app/camera_traps/routes.py:4194
 msgid "статистично значущого тренду немає"
 msgstr ""
 
-#: app/camera_traps/routes.py:4614
+#: app/camera_traps/routes.py:4615
 msgid "Оберіть вид."
 msgstr ""
 
-#: app/camera_traps/routes.py:4616
+#: app/camera_traps/routes.py:4617
 msgid "Забагато видів в одній відповіді."
 msgstr ""
 
-#: app/camera_traps/routes.py:4621
+#: app/camera_traps/routes.py:4622
 msgid "В одній відповіді може бути лише один вид поза списком."
 msgstr ""
 
-#: app/camera_traps/routes.py:4623
+#: app/camera_traps/routes.py:4624
 msgid "Один вид указано двічі."
 msgstr ""
 
-#: app/camera_traps/routes.py:4625
+#: app/camera_traps/routes.py:4626
 #: app/camera_traps/templates/identification.html:560
 msgid "«Пусто» не можна поєднувати з іншими видами."
 msgstr ""
 
-#: app/camera_traps/routes.py:4627
+#: app/camera_traps/routes.py:4628
 msgid "Кількість має бути не менше 1."
 msgstr ""
 
-#: app/camera_traps/routes.py:4663
+#: app/camera_traps/routes.py:4664
 msgid "Неправильний формат даних."
 msgstr ""
 
-#: app/camera_traps/routes.py:4685 app/camera_traps/routes.py:4977
+#: app/camera_traps/routes.py:4686 app/camera_traps/routes.py:4978
 msgid "Немає доступу до цієї серії."
 msgstr ""
 
-#: app/camera_traps/routes.py:4773
+#: app/camera_traps/routes.py:4774
 msgid "Ідентифікацію для серії успішно збережено!"
 msgstr ""
 
-#: app/camera_traps/routes.py:4779 app/camera_traps/species_proposals.py:270
-#: app/camera_traps/species_proposals.py:303
-#: app/camera_traps/species_proposals.py:327
+#: app/camera_traps/routes.py:4780 app/camera_traps/species_proposals.py:272
+#: app/camera_traps/species_proposals.py:305
+#: app/camera_traps/species_proposals.py:329
 msgid "Помилка бази даних."
 msgstr ""
 
-#: app/camera_traps/routes.py:4796 app/camera_traps/routes.py:4803
-#: app/camera_traps/routes.py:5981 app/camera_traps/routes.py:6174
-#: app/camera_traps/routes.py:6175 app/camera_traps/routes.py:6497
-#: app/camera_traps/routes.py:6916 app/camera_traps/routes.py:7065
+#: app/camera_traps/routes.py:4797 app/camera_traps/routes.py:4804
+#: app/camera_traps/routes.py:5983 app/camera_traps/routes.py:6176
+#: app/camera_traps/routes.py:6177 app/camera_traps/routes.py:6499
+#: app/camera_traps/routes.py:6918 app/camera_traps/routes.py:7067
 msgid "Локацію не знайдено."
 msgstr ""
 
-#: app/camera_traps/routes.py:4827
+#: app/camera_traps/routes.py:4828
 msgid "Помилка отримання даних локації."
 msgstr ""
 
-#: app/camera_traps/routes.py:4968
+#: app/camera_traps/routes.py:4969
 msgid "Недостатньо прав для режиму перегляду"
 msgstr ""
 
-#: app/camera_traps/routes.py:5166
+#: app/camera_traps/routes.py:5168
 #: app/camera_traps/templates/identification.html:568
 msgid "Немає серій для перегляду, які б відповідали критеріям."
 msgstr ""
 
-#: app/camera_traps/routes.py:5168
+#: app/camera_traps/routes.py:5170
 #: app/camera_traps/templates/identification.html:567
 msgid "Вітаємо! Ви ідентифікували всі доступні серії фотографій."
 msgstr ""
 
-#: app/camera_traps/routes.py:5287 app/camera_traps/templates/upload.html:440
+#: app/camera_traps/routes.py:5289 app/camera_traps/templates/upload.html:440
 #: app/camera_traps/templates/upload_fast.html:764
 #: app/camera_traps/templates/upload_video.html:568
 msgid "Назва та координати є обов'язковими."
 msgstr ""
 
-#: app/camera_traps/routes.py:5294 app/camera_traps/templates/upload.html:444
+#: app/camera_traps/routes.py:5296 app/camera_traps/templates/upload.html:444
 #: app/camera_traps/templates/upload_fast.html:768
 #: app/camera_traps/templates/upload_video.html:572
 msgid "Оберіть установу або проєкт для нового місця."
 msgstr "Оберіть установу або проєкт для нового місця."
 
-#: app/camera_traps/routes.py:5299 app/camera_traps/routes.py:5302
+#: app/camera_traps/routes.py:5301 app/camera_traps/routes.py:5304
 msgid "Обрана установа або проєкт не існує."
 msgstr "Обрана установа або проєкт не існує."
 
-#: app/camera_traps/routes.py:5311
+#: app/camera_traps/routes.py:5313
 msgid "Координати мають бути числами (напр. 49.85 / 23.65)."
 msgstr ""
 
-#: app/camera_traps/routes.py:5322
+#: app/camera_traps/routes.py:5324
 msgid "Оберіть установу, якою ви керуєте."
 msgstr ""
 
-#: app/camera_traps/routes.py:5332
+#: app/camera_traps/routes.py:5334
 msgid "Місце з такими координатами вже існує: "
 msgstr ""
 
-#: app/camera_traps/routes.py:5355
+#: app/camera_traps/routes.py:5357
 msgid "Нове місце успішно створено!"
 msgstr ""
 
-#: app/camera_traps/routes.py:5363
+#: app/camera_traps/routes.py:5365
 msgid "Помилка створення місця."
 msgstr ""
 
-#: app/camera_traps/routes.py:5375
+#: app/camera_traps/routes.py:5377
 msgid "Неправильно вказане місце."
 msgstr ""
 
-#: app/camera_traps/routes.py:5377
+#: app/camera_traps/routes.py:5379
 msgid "Файли не були передані."
 msgstr ""
 
-#: app/camera_traps/routes.py:5380
+#: app/camera_traps/routes.py:5382
 msgid "Файли успішно оброблені!"
 msgstr ""
 
-#: app/camera_traps/routes.py:5385
+#: app/camera_traps/routes.py:5387
 msgid "Сталася невідома помилка під час обробки файлів."
 msgstr ""
 
-#: app/camera_traps/routes.py:5403
+#: app/camera_traps/routes.py:5405
 msgid "Очищення завершено. Файлів для видалення не знайдено."
 msgstr ""
 
-#: app/camera_traps/routes.py:5409
+#: app/camera_traps/routes.py:5411
 msgid "Під час процесу очищення сталася несподівана помилка. Перевірте логи."
 msgstr ""
 
-#: app/camera_traps/routes.py:5540
+#: app/camera_traps/routes.py:5542
 msgid "Аналіз запущено. Очікуйте..."
 msgstr ""
 
-#: app/camera_traps/routes.py:5544
+#: app/camera_traps/routes.py:5546
 msgid "Помилка запуску аналізу"
 msgstr ""
 
-#: app/camera_traps/routes.py:5560
+#: app/camera_traps/routes.py:5562
 msgid "Виконання запущено у фоні."
 msgstr ""
 
-#: app/camera_traps/routes.py:5572
+#: app/camera_traps/routes.py:5574
 msgid "Помилка запуску виконання"
 msgstr ""
 
-#: app/camera_traps/routes.py:5584
+#: app/camera_traps/routes.py:5586
 msgid "Запис не знайдено"
 msgstr ""
 
-#: app/camera_traps/routes.py:5588 app/camera_traps/routes.py:7193
-#: app/camera_traps/routes.py:7274
+#: app/camera_traps/routes.py:5590 app/camera_traps/routes.py:7195
+#: app/camera_traps/routes.py:7276
 msgid "Помилка отримання статусу"
 msgstr ""
 
-#: app/camera_traps/routes.py:5602
+#: app/camera_traps/routes.py:5604
 msgid "Помилка перерахунку консенсусу. Перевірте логи."
 msgstr ""
 
-#: app/camera_traps/routes.py:5678
+#: app/camera_traps/routes.py:5680
 msgid "Невідомий вид"
 msgstr ""
 
-#: app/camera_traps/routes.py:5793
+#: app/camera_traps/routes.py:5795
 #: app/camera_traps/templates/identification.html:126
 #: app/camera_traps/templates/identification.html:686
 msgid "-- Всі види --"
 msgstr ""
 
-#: app/camera_traps/routes.py:5803
+#: app/camera_traps/routes.py:5805
 msgid "Помилка завантаження галереї."
 msgstr ""
 
-#: app/camera_traps/routes.py:5871 app/camera_traps/templates/gallery.html:199
+#: app/camera_traps/routes.py:5873 app/camera_traps/templates/gallery.html:199
 msgid "Для вибраного виду немає фото у вибраному."
 msgstr ""
 
-#: app/camera_traps/routes.py:5956
+#: app/camera_traps/routes.py:5958
 msgid "Фото видалено з вибраного"
 msgstr ""
 
-#: app/camera_traps/routes.py:5996 app/camera_traps/routes.py:6181
-#: app/camera_traps/routes.py:6182 app/camera_traps/routes.py:6495
-#: app/camera_traps/routes.py:6911 app/camera_traps/routes.py:7067
-#: app/camera_traps/routes.py:7738 app/camera_traps/routes.py:7805
-#: app/camera_traps/routes.py:7890
+#: app/camera_traps/routes.py:5998 app/camera_traps/routes.py:6183
+#: app/camera_traps/routes.py:6184 app/camera_traps/routes.py:6497
+#: app/camera_traps/routes.py:6913 app/camera_traps/routes.py:7069
+#: app/camera_traps/routes.py:7811 app/camera_traps/routes.py:7878
+#: app/camera_traps/routes.py:7963
 msgid "Немає доступу до цієї локації."
 msgstr ""
 
-#: app/camera_traps/routes.py:6142
+#: app/camera_traps/routes.py:6144
 msgid "Помилка завантаження сторінки управління локаціями."
 msgstr ""
 
-#: app/camera_traps/routes.py:6197
+#: app/camera_traps/routes.py:6199
 msgid "Локацію позначено валідною."
 msgstr ""
 
-#: app/camera_traps/routes.py:6198
+#: app/camera_traps/routes.py:6200
 msgid "Локацію позначено невалідною — її дані виключено з дашбордів і експорту."
 msgstr ""
 
-#: app/camera_traps/routes.py:6207 app/camera_traps/routes.py:6208
+#: app/camera_traps/routes.py:6209 app/camera_traps/routes.py:6210
 msgid "Помилка зміни валідності локації."
 msgstr ""
 
-#: app/camera_traps/routes.py:6428
+#: app/camera_traps/routes.py:6430
 msgid "Помилка завантаження сторінки управління деплойментами."
 msgstr ""
 
-#: app/camera_traps/routes.py:6442 app/camera_traps/routes.py:6459
-#: app/camera_traps/routes.py:6529
+#: app/camera_traps/routes.py:6444 app/camera_traps/routes.py:6461
+#: app/camera_traps/routes.py:6531
 msgid "Деплоймент не знайдено."
 msgstr ""
 
-#: app/camera_traps/routes.py:6444 app/camera_traps/routes.py:6903
-#: app/camera_traps/routes.py:6939 app/camera_traps/routes.py:7730
-#: app/camera_traps/routes.py:7797 app/camera_traps/routes.py:7882
+#: app/camera_traps/routes.py:6446 app/camera_traps/routes.py:6905
+#: app/camera_traps/routes.py:6941 app/camera_traps/routes.py:7803
+#: app/camera_traps/routes.py:7870 app/camera_traps/routes.py:7955
 msgid "Немає доступу."
 msgstr ""
 
-#: app/camera_traps/routes.py:6461 app/camera_traps/routes.py:6531
+#: app/camera_traps/routes.py:6463 app/camera_traps/routes.py:6533
 msgid "Немає доступу до цього деплойменту."
 msgstr ""
 
-#: app/camera_traps/routes.py:6465 app/camera_traps/routes.py:6501
+#: app/camera_traps/routes.py:6467 app/camera_traps/routes.py:6503
 msgid "Назва деплойменту обов'язкова."
 msgstr ""
 
-#: app/camera_traps/routes.py:6469
+#: app/camera_traps/routes.py:6471
 msgid "Деплоймент оновлено успішно!"
 msgstr ""
 
-#: app/camera_traps/routes.py:6473 app/camera_traps/routes.py:6511
+#: app/camera_traps/routes.py:6475 app/camera_traps/routes.py:6513
 msgid "Невірний формат дати/числа."
 msgstr ""
 
-#: app/camera_traps/routes.py:6477 app/camera_traps/routes.py:6515
-#: app/camera_traps/routes.py:6963
+#: app/camera_traps/routes.py:6479 app/camera_traps/routes.py:6517
+#: app/camera_traps/routes.py:6965
 msgid "Помилка збереження даних."
 msgstr ""
 
-#: app/camera_traps/routes.py:6492
+#: app/camera_traps/routes.py:6494
 msgid "Не вказано локацію."
 msgstr ""
 
-#: app/camera_traps/routes.py:6507
+#: app/camera_traps/routes.py:6509
 msgid "Деплоймент створено успішно!"
 msgstr ""
 
-#: app/camera_traps/routes.py:6535
+#: app/camera_traps/routes.py:6537
 msgid "Деплоймент видалено."
 msgstr ""
 
-#: app/camera_traps/routes.py:6540
+#: app/camera_traps/routes.py:6542
 msgid "Помилка видалення."
 msgstr ""
 
-#: app/camera_traps/routes.py:6705
+#: app/camera_traps/routes.py:6707
 msgid "Помилка експорту."
 msgstr ""
 
-#: app/camera_traps/routes.py:6884
+#: app/camera_traps/routes.py:6886
 msgid "Помилка завантаження сторінки якості даних."
 msgstr ""
 
-#: app/camera_traps/routes.py:6919 app/camera_traps/routes.py:6986
+#: app/camera_traps/routes.py:6921 app/camera_traps/routes.py:6988
 #: app/camera_traps/templates/manage_locations.html:664
 #: app/camera_traps/templates/manage_locations.html:708
 msgid "Вкажіть назву локації."
 msgstr ""
 
-#: app/camera_traps/routes.py:6923 app/camera_traps/routes.py:6993
+#: app/camera_traps/routes.py:6925 app/camera_traps/routes.py:6995
 #: app/camera_traps/templates/manage_locations.html:665
 #: app/camera_traps/templates/manage_locations.html:710
 msgid "Оберіть установу."
 msgstr ""
 
-#: app/camera_traps/routes.py:6959
+#: app/camera_traps/routes.py:6961
 msgid "Дані локації оновлено успішно!"
 msgstr ""
 
-#: app/camera_traps/routes.py:6988
+#: app/camera_traps/routes.py:6990
 msgid "Вкажіть координати."
 msgstr ""
 
-#: app/camera_traps/routes.py:7026
+#: app/camera_traps/routes.py:7028
 msgid "Локацію створено успішно!"
 msgstr ""
 
-#: app/camera_traps/routes.py:7031
+#: app/camera_traps/routes.py:7033
 msgid "Помилка сервера при створенні локації."
 msgstr ""
 
-#: app/camera_traps/routes.py:7039 app/camera_traps/routes.py:7041
+#: app/camera_traps/routes.py:7041 app/camera_traps/routes.py:7043
 msgid "На локацію вже завантажено дані, видалити її не можна."
 msgstr ""
 
-#: app/camera_traps/routes.py:7043
+#: app/camera_traps/routes.py:7045
 msgid "Для локації є розгортання. Спершу видаліть їх."
 msgstr ""
 
-#: app/camera_traps/routes.py:7045
+#: app/camera_traps/routes.py:7047
 msgid "Для локації є записи журналу обслуговування, видалити її не можна."
 msgstr ""
 
-#: app/camera_traps/routes.py:7047
+#: app/camera_traps/routes.py:7049
 msgid "Локація брала участь в об'єднанні локацій, видалити її не можна."
 msgstr ""
 
-#: app/camera_traps/routes.py:7085
+#: app/camera_traps/routes.py:7087
 msgid "Локацію видалено."
 msgstr ""
 
-#: app/camera_traps/routes.py:7090
+#: app/camera_traps/routes.py:7092
 msgid "Локація має пов'язані дані, видалити її не можна."
 msgstr ""
 
-#: app/camera_traps/routes.py:7094
+#: app/camera_traps/routes.py:7096
 msgid "Помилка сервера при видаленні локації."
 msgstr ""
 
-#: app/camera_traps/routes.py:7118
+#: app/camera_traps/routes.py:7120
 msgid ""
 "Під час процесу видалення файлів сталася несподівана помилка. Перевірте "
 "логи."
 msgstr ""
 
-#: app/camera_traps/routes.py:7165
+#: app/camera_traps/routes.py:7167
 msgid "Перерахунок аналітики запущено у фоні."
 msgstr ""
 
-#: app/camera_traps/routes.py:7166
+#: app/camera_traps/routes.py:7168
 msgid ""
 "Перерахунок аналітики запущено у фоні. Це може зайняти кілька хвилин — "
 "статус оновиться на цій сторінці."
 msgstr ""
 
-#: app/camera_traps/routes.py:7171
+#: app/camera_traps/routes.py:7173
 msgid "Перерахунок аналітики вже виконується."
 msgstr ""
 
-#: app/camera_traps/routes.py:7172
+#: app/camera_traps/routes.py:7174
 msgid "Перерахунок аналітики вже виконується. Зачекайте завершення."
 msgstr ""
 
-#: app/camera_traps/routes.py:7177
+#: app/camera_traps/routes.py:7179
 msgid "Не вдалося запустити перерахунок аналітики."
 msgstr ""
 
-#: app/camera_traps/routes.py:7178
+#: app/camera_traps/routes.py:7180
 msgid "Не вдалося запустити перерахунок аналітики. Перевірте логи."
 msgstr ""
 
-#: app/camera_traps/routes.py:7214
+#: app/camera_traps/routes.py:7216
 msgid ""
 "Google Earth Engine недоступний на цьому сервері — автопризначення "
 "біотопів вимкнено."
 msgstr ""
 
-#: app/camera_traps/routes.py:7248
+#: app/camera_traps/routes.py:7250
 msgid "Автопризначення біотопів запущено у фоні."
 msgstr ""
 
-#: app/camera_traps/routes.py:7249
+#: app/camera_traps/routes.py:7251
 msgid ""
 "Автопризначення біотопів запущено у фоні. Статус оновиться на цій "
 "сторінці."
 msgstr ""
 
-#: app/camera_traps/routes.py:7253
+#: app/camera_traps/routes.py:7255
 msgid "Автопризначення біотопів вже виконується."
 msgstr ""
 
-#: app/camera_traps/routes.py:7254
+#: app/camera_traps/routes.py:7256
 msgid "Автопризначення біотопів вже виконується. Зачекайте завершення."
 msgstr ""
 
-#: app/camera_traps/routes.py:7258
+#: app/camera_traps/routes.py:7260
 msgid "Не вдалося запустити автопризначення біотопів."
 msgstr ""
 
-#: app/camera_traps/routes.py:7259
+#: app/camera_traps/routes.py:7261
 msgid "Не вдалося запустити автопризначення біотопів. Перевірте логи."
 msgstr ""
 
-#: app/camera_traps/routes.py:7677 app/camera_traps/service_plan.py:39
+#: app/camera_traps/routes.py:7504
+msgid "Вкажіть дати початку й завершення."
+msgstr ""
+
+#: app/camera_traps/routes.py:7548
+#: app/camera_traps/templates/ct_data_export.html:344
+msgid "Дані за вибраними критеріями не знайдено."
+msgstr ""
+
+#: app/camera_traps/routes.py:7556
+msgid "Помилка на сервері при генерації файлу."
+msgstr ""
+
+#: app/camera_traps/routes.py:7750 app/camera_traps/service_plan.py:39
 msgid "Немає даних про обслуговування"
 msgstr ""
 
-#: app/camera_traps/routes.py:7694 app/camera_traps/service_plan.py:64
+#: app/camera_traps/routes.py:7767 app/camera_traps/service_plan.py:64
 msgid "Прогноз за кількістю фото"
 msgstr ""
 
-#: app/camera_traps/routes.py:7696 app/camera_traps/service_plan.py:65
+#: app/camera_traps/routes.py:7769 app/camera_traps/service_plan.py:65
 #: app/camera_traps/templates/service_log.html:340
 msgid "Прогноз за часом"
 msgstr ""
 
-#: app/camera_traps/routes.py:7759
+#: app/camera_traps/routes.py:7832
 msgid "Не замінювались"
 msgstr ""
 
-#: app/camera_traps/routes.py:7791 app/camera_traps/routes.py:7903
+#: app/camera_traps/routes.py:7864 app/camera_traps/routes.py:7976
 msgid "Не всі обов'язкові поля заповнені."
 msgstr ""
 
-#: app/camera_traps/routes.py:7846
+#: app/camera_traps/routes.py:7919
 msgid "Запис успішно додано до журналу!"
 msgstr ""
 
-#: app/camera_traps/routes.py:7852
+#: app/camera_traps/routes.py:7925
 msgid "Передано некоректні дані."
 msgstr ""
 
-#: app/camera_traps/routes.py:7856
+#: app/camera_traps/routes.py:7929
 msgid "Помилка сервера при збереженні запису."
 msgstr ""
 
-#: app/camera_traps/routes.py:7871
+#: app/camera_traps/routes.py:7944
 msgid "Запис не знайдено."
 msgstr ""
 
-#: app/camera_traps/routes.py:7878
+#: app/camera_traps/routes.py:7951
 msgid "Недостатньо прав для редагування цього запису."
 msgstr ""
 
-#: app/camera_traps/routes.py:7928
+#: app/camera_traps/routes.py:8001
 msgid "Запис оновлено успішно!"
 msgstr ""
 
-#: app/camera_traps/routes.py:7932
+#: app/camera_traps/routes.py:8005
 msgid "Некоректні дані."
 msgstr ""
 
-#: app/camera_traps/routes.py:7936
+#: app/camera_traps/routes.py:8009
 msgid "Помилка сервера."
 msgstr ""
 
-#: app/camera_traps/routes.py:7951
+#: app/camera_traps/routes.py:8024
 msgid "Перерахунок статистики успішно завершено! Карта буде оновлена."
 msgstr ""
 
-#: app/camera_traps/routes.py:7955
+#: app/camera_traps/routes.py:8028
 msgid "Під час перерахунку сталася помилка."
 msgstr ""
 
@@ -1092,30 +1105,30 @@ msgstr ""
 msgid "Оберіть групу."
 msgstr ""
 
-#: app/camera_traps/species_proposals.py:153
+#: app/camera_traps/species_proposals.py:155
 msgid "Запропонований вид не знайдено."
 msgstr ""
 
-#: app/camera_traps/species_proposals.py:259
+#: app/camera_traps/species_proposals.py:261
 #, python-format
 msgid "У вас уже %(n)s видів чекають на перевірку адміністратором."
 msgstr ""
 
-#: app/camera_traps/species_proposals.py:289
-#: app/camera_traps/species_proposals.py:317
+#: app/camera_traps/species_proposals.py:291
+#: app/camera_traps/species_proposals.py:319
 msgid "Пропозицію вже розглянуто або не знайдено."
 msgstr ""
 
-#: app/camera_traps/species_proposals.py:292
+#: app/camera_traps/species_proposals.py:294
 msgid "Оберіть вид, з яким об'єднати."
 msgstr ""
 
-#: app/camera_traps/species_proposals.py:296
+#: app/camera_traps/species_proposals.py:298
 #, python-format
 msgid "«%(p)s» об'єднано з «%(s)s»: голосів %(v)s, перераховано серій %(r)s."
 msgstr ""
 
-#: app/camera_traps/species_proposals.py:321
+#: app/camera_traps/species_proposals.py:323
 #, python-format
 msgid "«%(p)s» відхилено. Голоси лишаються «Інший вид»."
 msgstr ""
@@ -2030,7 +2043,7 @@ msgid "Видалення триває..."
 msgstr ""
 
 #: app/camera_traps/templates/admin.html:572
-#: app/camera_traps/templates/ct_data_export.html:315
+#: app/camera_traps/templates/ct_data_export.html:349
 #: app/camera_traps/templates/species_detailed.html:182
 #: app/camera_traps/templates/upload.html:468
 msgid "Помилка"
@@ -2351,7 +2364,7 @@ msgid "Будь ласка, оберіть обидва регіони."
 msgstr ""
 
 #: app/camera_traps/templates/comparison.html:159
-#: app/camera_traps/templates/ct_data_export.html:147
+#: app/camera_traps/templates/ct_data_export.html:181
 #: app/camera_traps/templates/dashboard.html:96
 #: app/camera_traps/templates/manage_locations.html:780
 #: app/camera_traps/templates/service_log.html:242
@@ -2726,49 +2739,97 @@ msgstr ""
 msgid "Скинути фільтри"
 msgstr ""
 
-#: app/camera_traps/templates/ct_data_export.html:60
+#: app/camera_traps/templates/ct_data_export.html:61
 msgid "Завантажити повний CSV-файл"
 msgstr ""
 
+#: app/camera_traps/templates/ct_data_export.html:62
+msgid "Завантажити Camtrap DP (ZIP)"
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:65
+msgid "Camtrap DP: метадані пакета"
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:66
+msgid ""
+"Camtrap DP (стандарт TDWG) містить розгортання (зусилля), фото і "
+"спостереження разом, тож його читають camtrapdp, camtrapR і GBIF IPT. Ті "
+"самі фільтри, що й для CSV, але без агрегації: подія = серія. Щоб "
+"зберегти порожні кадри, оберіть «Всі записи»."
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:68
+msgid "Назва набору даних (англійською):"
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:68
+msgid "Порожньо: згенерувати з установ і дат"
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:69
+msgid "Назва проєкту:"
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:69
+msgid "Порожньо: як назва набору"
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:70
+msgid "Опис (англійською):"
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:71
+msgid "Дизайн вибірки:"
+msgstr ""
+
 #: app/camera_traps/templates/ct_data_export.html:73
+msgid "Автоматично (з розгортань)"
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:81
+msgid "Ліцензія даних:"
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:87
+msgid "Ліцензія фото:"
+msgstr ""
+
+#: app/camera_traps/templates/ct_data_export.html:107
 msgid "Всі доступні інституції"
 msgstr ""
 
-#: app/camera_traps/templates/ct_data_export.html:138
+#: app/camera_traps/templates/ct_data_export.html:172
 msgid "Всі класи"
 msgstr ""
 
-#: app/camera_traps/templates/ct_data_export.html:139
+#: app/camera_traps/templates/ct_data_export.html:173
 msgid "Всі ряди"
 msgstr ""
 
-#: app/camera_traps/templates/ct_data_export.html:140
+#: app/camera_traps/templates/ct_data_export.html:174
 msgid "Всі родини"
 msgstr ""
 
-#: app/camera_traps/templates/ct_data_export.html:141
+#: app/camera_traps/templates/ct_data_export.html:175
 msgid "Всі роди"
 msgstr ""
 
-#: app/camera_traps/templates/ct_data_export.html:142
+#: app/camera_traps/templates/ct_data_export.html:176
 msgid "Всі види"
 msgstr ""
 
-#: app/camera_traps/templates/ct_data_export.html:274
-#: app/camera_traps/templates/ct_data_export.html:323
+#: app/camera_traps/templates/ct_data_export.html:308
+#: app/camera_traps/templates/ct_data_export.html:357
 msgid "Будь ласка, оберіть хоча б один таксон."
 msgstr ""
 
-#: app/camera_traps/templates/ct_data_export.html:286
+#: app/camera_traps/templates/ct_data_export.html:320
 #, python-brace-format
 msgid "Попередній перегляд (перші 20 записів з ${data.total_count})"
 msgstr ""
 
-#: app/camera_traps/templates/ct_data_export.html:310
-msgid "Дані за вибраними критеріями не знайдено."
-msgstr ""
-
-#: app/camera_traps/templates/ct_data_export.html:316
+#: app/camera_traps/templates/ct_data_export.html:350
 msgid "Помилка завантаження даних:"
 msgstr ""
 
@@ -4951,7 +5012,7 @@ msgstr ""
 msgid "Не вдалося створити GIF. Спробуйте ще раз."
 msgstr ""
 
-#: app/camera_traps/templates/identification.html:1981
+#: app/camera_traps/templates/identification.html:1985
 msgid "Коментар до позначки (за бажанням):"
 msgstr ""
 

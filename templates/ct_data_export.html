@@ -57,7 +57,41 @@
         <div id="results-area" class="results-area">
              <h3 id="preview-title"></h3> 
             <div id="preview-container"></div>
-            <div style="text-align: center; margin-top: 20px;"><button type="button" id="download-btn" class="btn">{{ _('Завантажити повний CSV-файл') }}</button></div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button type="button" id="download-btn" class="btn">{{ _('Завантажити повний CSV-файл') }}</button>
+                <button type="button" id="download-camtrap-btn" class="btn btn-secondary">{{ _('Завантажити Camtrap DP (ZIP)') }}</button>
+            </div>
+            <details id="camtrap-dp-meta" class="camtrap-dp-meta" style="margin-top: 16px;">
+                <summary>{{ _('Camtrap DP: метадані пакета') }}</summary>
+                <p class="text-muted">{{ _('Camtrap DP (стандарт TDWG) містить розгортання (зусилля), фото і спостереження разом, тож його читають camtrapdp, camtrapR і GBIF IPT. Ті самі фільтри, що й для CSV, але без агрегації: подія = серія. Щоб зберегти порожні кадри, оберіть «Всі записи».') }}</p>
+                <div class="filters-panel">
+                    <div class="filter-group full-width"><label for="dp-title">{{ _('Назва набору даних (англійською):') }}</label><input type="text" id="dp-title" class="form-control" placeholder="{{ _('Порожньо: згенерувати з установ і дат') }}"></div>
+                    <div class="filter-group full-width"><label for="dp-project-title">{{ _('Назва проєкту:') }}</label><input type="text" id="dp-project-title" class="form-control" placeholder="{{ _('Порожньо: як назва набору') }}"></div>
+                    <div class="filter-group full-width"><label for="dp-description">{{ _('Опис (англійською):') }}</label><textarea id="dp-description" class="form-control" rows="2"></textarea></div>
+                    <div class="filter-group"><label for="dp-sampling-design">{{ _('Дизайн вибірки:') }}</label>
+                        <select id="dp-sampling-design" class="form-control">
+                            <option value="auto" selected>{{ _('Автоматично (з розгортань)') }}</option>
+                            <option value="systematicRandom">systematicRandom</option>
+                            <option value="simpleRandom">simpleRandom</option>
+                            <option value="clusteredRandom">clusteredRandom</option>
+                            <option value="targeted">targeted</option>
+                            <option value="experimental">experimental</option>
+                            <option value="opportunistic">opportunistic</option>
+                        </select></div>
+                    <div class="filter-group"><label for="dp-data-license">{{ _('Ліцензія даних:') }}</label>
+                        <select id="dp-data-license" class="form-control">
+                            <option value="CC-BY-4.0" selected>CC BY 4.0</option>
+                            <option value="CC0-1.0">CC0 1.0</option>
+                            <option value="CC-BY-NC-4.0">CC BY-NC 4.0</option>
+                        </select></div>
+                    <div class="filter-group"><label for="dp-media-license">{{ _('Ліцензія фото:') }}</label>
+                        <select id="dp-media-license" class="form-control">
+                            <option value="CC-BY-NC-4.0" selected>CC BY-NC 4.0</option>
+                            <option value="CC-BY-4.0">CC BY 4.0</option>
+                            <option value="CC0-1.0">CC0 1.0</option>
+                        </select></div>
+                </div>
+            </details>
         </div>
     </div>
 </div>
@@ -324,6 +358,17 @@
             //     return;
             // }
             window.location.href = `{{ url_for('camera_traps.api_ct_data_download', lang_code=g.lang_code) }}?${params.toString()}`;
+        });
+
+        $('#download-camtrap-btn').on('click', function() {
+            const params = getApiParams();
+            params.set('aggregation', 'none');
+            params.delete('aggregation_minutes');
+            ['title', 'project-title', 'description', 'sampling-design', 'data-license', 'media-license'].forEach(key => {
+                const val = $('#dp-' + key).val();
+                if (val) params.append('dp_' + key.replace(/-/g, '_'), val);
+            });
+            window.location.href = `{{ url_for('camera_traps.api_ct_data_download_camtrap_dp', lang_code=g.lang_code) }}?${params.toString()}`;
         });
     });
 </script>

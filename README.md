@@ -376,6 +376,50 @@ falls back to the thumbnail). The by-name routes `/thumbnails/<name>` and
 `/photos/raw/<name>` answer only admins and managers (404 for everyone else).
 Never put `system_filename` into a template or a JSON response.
 
+## Camtrap DP export (since 2026-12-14)
+
+The data export page has a second download next to the Darwin Core CSV:
+**Camtrap DP** ([TDWG standard](https://camtrap-dp.tdwg.org/), v1.0.2), a zip with
+`datapackage.json`, `deployments.csv`, `media.csv` and `observations.csv`. Readers:
+the `camtrapdp` R package, camtrapR, the GBIF IPT. Route
+`GET /<lang>/camera-traps/api/data-download-camtrap-dp`, code in `camtrap_dp.py`.
+
+- **Same records as Darwin Core.** Observations come from
+  `get_ct_occurrence_data(..., return_rows=True)`, so filters, consensus modes and
+  access rights are shared. Aggregation is ignored: one event = one series
+  (`observationLevel = event`, `eventID` = series id, `observationID` =
+  `<series>_<species>`). `observationTags` carries `verification:human_consensus |
+  human_agreed_pending | human_conflict | ai`.
+- **Deployments = effort.** A series goes to the deployment of its location whose
+  date range holds it (shortest range, then latest start, then lowest id, when they
+  overlap). Series outside every deployment are grouped per location into inferred
+  deployments (new one after a gap > 15 days, as in the coverage calendar), tagged
+  `source:inferredFromMedia`; their range is first to last photo, a lower bound.
+  Deployment ranges use all series in scope, not only exported ones, so a species
+  filter does not shrink effort. Real deployments are clipped to the export period
+  and widened to cover their own photos.
+- **Time.** Camera clocks are stored as wall-clock values labelled UTC; they are
+  written with the offset of `CAMERA_TRAP_CONFIG['CAMTRAP_DP_TIMEZONE']` (default
+  Europe/Kyiv, DST-aware). Identification times are real instants, written in UTC.
+- **Pseudo-species** (negative ids) become real taxa where ct_db knows one (Canid →
+  Canidae, family); domestic groups get species names (Capra hircus...). Empty →
+  `blank`, human → `human`, car/motorbike/quadbike → `vehicle`, not identifiable →
+  `unknown`. Male/Female/Juvenile tags fill `sex`/`lifeStage` only for single animals;
+  "Photo traps maintenance" sets `cameraSetupType = setup`.
+- **Media** point to `/photo-file/<id>/raw` (login needed, `filePublic = false`).
+  Stored file names (with coordinates) are never written. Photos of a series whose
+  clock was corrected after upload are moved with it (`mediaComments` says so).
+- **Metadata** (title, project, sampling design, data and media licences) come from
+  the form; the contact is the exporting user, rights holders the selected
+  institutions.
+- **Check on real data (read only):** `venv/Scripts/python -m scripts.preview_camtrap_dp
+  <institution_id|all> <start> <end> [export_mode] [filter_type]`, then
+  `frictionless validate datapackage.json` on the unzipped package. UI harness:
+  `scripts/camtrap_dp_ui_harness.py` (port 5087, `/__login`).
+- **Size:** the whole archive (Dec 2026: 989 deployments, 888k media, 149k
+  observations) is a 16 MB zip and took ~2 min over an SSH tunnel; single
+  institutions take seconds.
+
 ## License: GNU AGPL-3.0
 
 Copyright (C) 2025–2026 Iurii Strus.

@@ -7486,6 +7486,76 @@ def api_ct_data_download(lang_code):
         current_app.logger.error(f"Error downloading CT data: {e}", exc_info=True)
         return "Помилка на сервері при генерації файлу.", 500
     
+@camera_traps_bp.route('/api/data-download-camtrap-dp')
+@login_required
+@role_required('analyst')
+def api_ct_data_download_camtrap_dp(lang_code):
+    """Download the same records as a Camtrap DP package (zip), camtrap_dp.py.
+
+    Same filters and access rules as the Darwin Core CSV; aggregation is
+    ignored (Camtrap DP events are series). Metadata fields come from the
+    form (dp_*).
+    """
+    import tempfile
+    from flask import send_file
+    from .camtrap_dp import NoData, fetch_and_build
+    args = request.args
+    if not args.get('start_date') or not args.get('end_date'):
+        return _('Вкажіть дати початку й завершення.'), 400
+    try:
+        institution_ids = _get_export_institution_ids()
+        filters = {
+            'species_ids': [int(sid) for sid in args.get('species_ids', '').split(',') if sid.strip().isdigit()],
+            'genus': args.get('genus'),
+            'family': args.get('family'),
+            'order': args.get('order'),
+            'class': args.get('class'),
+            'start_date': args.get('start_date'),
+            'end_date': args.get('end_date'),
+            'aggregation': 'none',
+            'institution_code': args.get('institution_code', 'WNBO-CT'),
+            'filter_type': args.get('filter_type', 'species_only'),
+            'export_mode': args.get('export_mode', 'consensus'),
+            'institution_ids': institution_ids,
+            'qc_exclude': [f for f in args.get('qc_exclude', '').split(',') if f],
+        }
+        institutions = []
+        if institution_ids:
+            for inst in Institution.query.filter(Institution.id.in_(institution_ids)).order_by(Institution.id):
+                institutions.append({'name': inst.name_en or inst.name_uk, 'code': inst.code})
+        meta = {
+            'title': args.get('dp_title', ''),
+            'project_title': args.get('dp_project_title', ''),
+            'description': args.get('dp_description', ''),
+            'sampling_design': args.get('dp_sampling_design', 'auto'),
+            'data_license': args.get('dp_data_license', 'CC-BY-4.0'),
+            'media_license': args.get('dp_media_license', 'CC-BY-NC-4.0'),
+            'institutions': institutions,
+            'contact_name': current_user.full_name,
+            'contact_email': current_user.email or '',
+            'site_url': request.url_root.rstrip('/'),
+        }
+        placeholder = 987654321
+        url_tpl = url_for('camera_traps.serve_photo_file', lang_code=lang_code,
+                          photo_id=placeholder, kind='raw', _external=True)
+
+        out = tempfile.SpooledTemporaryFile(max_size=64 * 1024 * 1024)
+        try:
+            counts = fetch_and_build(
+                out, filters, meta, lambda pid: url_tpl.replace(str(placeholder), str(pid)))
+        except NoData:
+            out.close()
+            return _("Дані за вибраними критеріями не знайдено."), 404
+        current_app.logger.info(f"Camtrap DP export by user {current_user.id}: {counts}")
+        out.seek(0)
+        codes = '-'.join(i['code'] for i in institutions if i.get('code')) or 'all'
+        name = f"camtrap-dp_{codes}_{filters['start_date']}_{filters['end_date']}.zip"
+        return send_file(out, mimetype='application/zip', as_attachment=True, download_name=name)
+    except Exception as e:
+        current_app.logger.error(f"Error building Camtrap DP package: {e}", exc_info=True)
+        return _("Помилка на сервері при генерації файлу."), 500
+
+
 def _count_identified_series_today(ct_session, user_id, time_zone):
     """Count the user's series since local midnight, with UTC as the fallback."""
     zone = timezone.utc
