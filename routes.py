@@ -4252,6 +4252,11 @@ def api_species_dynamics(lang_code):
         elif scope_type == 'global' and not is_admin and user_inst_ids:
             loc_filter = select(location_institutions.c.location_id).where(
                 location_institutions.c.institution_id.in_(user_inst_ids))
+        elif scope_type == 'global' and not is_admin:
+            # No institution (anonymous, self-registered, or rights waiting for an
+            # agreement): public locations only, as in the other scope filters.
+            # Without this the seasonal chart summed every location.
+            loc_filter = select(Location.id).where(Location.visibility_level == 0)
 
         # 1. Seasonal activity
         seasonal_q = ct_session.query(

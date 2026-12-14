@@ -12,7 +12,7 @@
         <h1 class="page-header">{{ _('Підготовка даних для експорту - фотопастки') }}</h1>
 
         {% if not is_admin and not user_institutions %}
-        <div class="alert alert-warning" id="no-export-institutions">
+        <div class="alert alert-warning" id="no-export-institutions" style="text-align: center;">
             {{ _('Немає установ, з яких вам дозволено експортувати дані фотопасток.') }}
             {% if sign_url %}
             {{ _('Якщо ваші права чекають підпису угоди, підпишіть її:') }}
