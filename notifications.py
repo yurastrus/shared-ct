@@ -224,7 +224,7 @@ def _send_reminder_email(user, count, breakdown=None):
     series_word = _pluralize_uk(count, 'серія', 'серії', 'серій')
 
     msg = Message(
-        subject=f"У вас {count} {series_word} для ідентифікації — biomon",
+        subject=f"У вас {count} {series_word} фото для ідентифікації, biomon",
         recipients=[user.email],
     )
     # The opt-out instructions are spelled out click by click on purpose: there
