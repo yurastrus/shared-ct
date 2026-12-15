@@ -6,6 +6,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
+from . import deployment_photos
 from .domain import _
 from .models import Deployment, Location, LocationStats, Observation, ServiceVisit, location_institutions
 from .service_forecast import INACTIVE_PURPOSE_IDS, forecast_service
@@ -132,8 +133,13 @@ def load_service_plan(session, lang_code, today, *, managed_ids):
                Observation.series_end_time < datetime.combine(today + timedelta(days=1), time.min))
         .group_by(Observation.location_id)
     ).all())
-    return [
-        _plan_row(loc, stats, inst_map[loc.id], visits[loc.id], deployments.get(loc.id),
-                  last_captures.get(loc.id), lang_code, today)
-        for loc, stats in locations
-    ]
+    photo_map = (deployment_photos.latest_by_location(session, ids)
+                 if deployment_photos.table_exists(session) else {})
+    rows = []
+    for loc, stats in locations:
+        row = _plan_row(loc, stats, inst_map[loc.id], visits[loc.id], deployments.get(loc.id),
+                        last_captures.get(loc.id), lang_code, today)
+        row['photos'] = [deployment_photos.photo_json(p, lang_code, p.visit_datetime)
+                         for p in photo_map.get(loc.id, [])]
+        rows.append(row)
+    return rows

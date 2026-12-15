@@ -36,6 +36,7 @@ from .validity import (valid_location_id_subquery, VALID_LOCATION_SQL,
 from .consensus import consensus_ctes, tally_votes, accepted_species
 from .service_forecast import forecast_service, INACTIVE_PURPOSE_IDS
 from .service_plan import load_service_plan as load_ct_service_plan
+from . import deployment_photos
 
 #
 # --- MODULE STATIC FILES ---
@@ -7852,6 +7853,11 @@ def api_get_service_history(lang_code, location_id):
             .order_by(ServiceVisit.visit_datetime.desc())\
             .limit(20).all()
 
+        # The page is managers-only and this route checked the location, so
+        # whoever sees the history may see the deployment photos too.
+        photo_map = (deployment_photos.photos_by_visit(ct_session, [v.id for v in visits])
+                     if deployment_photos.table_exists(ct_session) else {})
+
         history_data = []
         for v in visits:
             # Resolve the username from the main database.
@@ -7872,7 +7878,8 @@ def api_get_service_history(lang_code, location_id):
                 'photos_on_card': v.photos_on_card,
                 'comments': v.comments,
                 'is_own': v.user_id == current_user.id,
-                'can_edit': is_admin or v.user_id == current_user.id
+                'can_edit': is_admin or v.user_id == current_user.id,
+                'photos': [deployment_photos.photo_json(p, g.lang_code) for p in photo_map.get(v.id, [])],
             })
         
         return jsonify(history_data)
@@ -7953,7 +7960,8 @@ def api_create_service_visit(lang_code):
         
         return jsonify({
             'success': True, 
-            'message': _('Запис успішно додано до журналу!')
+            'message': _('Запис успішно додано до журналу!'),
+            'visit_id': new_visit.id,
         }), 201
 
     except (ValueError, TypeError) as e:
@@ -8000,8 +8008,11 @@ def api_update_service_visit(lang_code, visit_id, delete=False):
                 return jsonify({'success': False, 'error': _('Немає доступу до цієї локації.')}), 403
 
         if delete:
+            loc_id = visit.location_id
             ct_session.delete(visit)
             ct_session.commit()
+            # Photo rows went with the visit (ON DELETE CASCADE); the files follow.
+            deployment_photos.remove_files(deployment_photos.photos_root(), loc_id, visit_id)
             current_app.logger.info("User %s deleted CT service visit %s", current_user.username, visit_id)
             return jsonify({'success': True})
 
@@ -8046,6 +8057,114 @@ def api_update_service_visit(lang_code, visit_id, delete=False):
         return jsonify({'success': False, 'error': _('Помилка сервера.')}), 500
     finally:
         close_ct_session()
+
+# ─── Deployment photos of a service visit ────────────────────────────────
+# See deployment_photos.py. Adding and removing: the author of the visit or an
+# admin (as editing the visit). Viewing: managers of the location and admins.
+
+def _visit_photo_edit_error(ct_session, visit_id):
+    """None if the current user may change photos of this visit, else a response."""
+    visit = ct_session.get(ServiceVisit, visit_id)
+    if not visit:
+        return None, (jsonify({'success': False, 'error': _('Запис не знайдено.')}), 404)
+    if not _user_can_manage_location(ct_session, visit.location_id):
+        return None, (jsonify({'success': False, 'error': _('Немає доступу до цієї локації.')}), 403)
+    if not current_user.has_role('admin') and visit.user_id != current_user.id:
+        return None, (jsonify({'success': False,
+                               'error': _('Недостатньо прав для редагування цього запису.')}), 403)
+    return visit, None
+
+
+def _photos_unavailable():
+    return jsonify({'success': False, 'error': _('Фото візитів ще не ввімкнено на сервері.')}), 503
+
+
+@camera_traps_bp.route('/api/service-visit/<int:visit_id>/photos', methods=['POST'])
+@login_required
+@role_required('manager')
+def api_upload_visit_photo(lang_code, visit_id):
+    """Attach one photo (multipart field ``photo``) to a service visit."""
+    ct_session = get_ct_session()
+    try:
+        if not deployment_photos.table_exists(ct_session):
+            return _photos_unavailable()
+        visit, error = _visit_photo_edit_error(ct_session, visit_id)
+        if error:
+            return error
+        upload = request.files.get('photo')
+        if not upload:
+            return jsonify({'success': False, 'error': _('Файл не передано.')}), 400
+        data = upload.read(deployment_photos.MAX_UPLOAD_BYTES + 1)
+        photo = deployment_photos.add_photo(
+            ct_session, visit_id=visit_id, location_id=visit.location_id, user_id=current_user.id,
+            data=data, original_name=upload.filename, root=deployment_photos.photos_root())
+        ct_session.commit()
+        current_app.logger.info("User %s added deployment photo %s to CT visit %s",
+                                current_user.username, photo['id'], visit_id)
+        row = deployment_photos.get_photo(ct_session, photo['id'])
+        return jsonify({'success': True, 'photo': deployment_photos.photo_json(row, lang_code)}), 201
+    except deployment_photos.PhotoError as e:
+        ct_session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 400
+    except Exception as e:
+        ct_session.rollback()
+        current_app.logger.error("Error uploading photo for CT visit %s: %s", visit_id, e, exc_info=True)
+        return jsonify({'success': False, 'error': _('Помилка сервера.')}), 500
+    finally:
+        close_ct_session()
+
+
+@camera_traps_bp.route('/api/service-visit-photo/<int:photo_id>/delete', methods=['POST'])
+@login_required
+@role_required('manager')
+def api_delete_visit_photo(lang_code, photo_id):
+    ct_session = get_ct_session()
+    try:
+        if not deployment_photos.table_exists(ct_session):
+            return _photos_unavailable()
+        row = deployment_photos.get_photo(ct_session, photo_id)
+        if not row:
+            return jsonify({'success': False, 'error': _('Фото не знайдено.')}), 404
+        _visit, error = _visit_photo_edit_error(ct_session, row.visit_id)
+        if error:
+            return error
+        deployment_photos.delete_photo_row(ct_session, photo_id)
+        ct_session.commit()
+        deployment_photos.remove_files(deployment_photos.photos_root(), row.location_id,
+                                       row.visit_id, row.file_key)
+        current_app.logger.info("User %s deleted CT deployment photo %s", current_user.username, photo_id)
+        return jsonify({'success': True})
+    except Exception as e:
+        ct_session.rollback()
+        current_app.logger.error("Error deleting CT visit photo %s: %s", photo_id, e, exc_info=True)
+        return jsonify({'success': False, 'error': _('Помилка сервера.')}), 500
+    finally:
+        close_ct_session()
+
+
+@camera_traps_bp.route('/service-visit-photo/<int:photo_id>/<any(thumb, full):size>')
+@login_required
+def visit_photo_file(lang_code, photo_id, size):
+    """Serve a deployment photo to a manager of its location (or an admin)."""
+    from flask import send_file
+    ct_session = get_ct_session()
+    try:
+        if not deployment_photos.table_exists(ct_session):
+            abort(404)
+        row = deployment_photos.get_photo(ct_session, photo_id)
+        if not row or not _user_can_manage_location(ct_session, row.location_id):
+            abort(404)
+        path = deployment_photos.file_path(deployment_photos.photos_root(), row.location_id,
+                                           row.visit_id, row.file_key, size)
+    finally:
+        close_ct_session()
+    if not os.path.isfile(path):
+        abort(404)
+    response = send_file(path, mimetype='image/jpeg', max_age=7 * 24 * 3600)
+    response.cache_control.private = True
+    response.cache_control.public = False
+    return response
+
 
 @camera_traps_bp.route('/api/run-stats-calculation', methods=['POST'])
 @login_required
