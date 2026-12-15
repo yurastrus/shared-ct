@@ -17,6 +17,15 @@ from .consensus import (weighted_close, WEIGHTED_THRESHOLD_DEFAULT,
                         UNIDENTIFIABLE_MIN_VOTERS, UNIDENTIFIABLE_SPECIES_ID, OTHER_SPECIES_ID)
 
 
+# Answers left out of the profile's "of them animals" line: empty, "Інший вид",
+# car, motorbike, person, "Неможливо визначити", quad bike, and livestock
+# (horse, cow, sheep, goat). Dogs and cats count: they roam on their own
+# (owner, 2026-12-15), unlike routes.DOMESTIC_SPECIES_IDS, which drops them too.
+# Wild groups ("Птах", "Оленячі", "Комахи"...) count. Fixed ct_db.species rows.
+PROFILE_NOT_ANIMAL_IDS = (-1, OTHER_SPECIES_ID, -3, -4, -5, UNIDENTIFIABLE_SPECIES_ID, -26,
+                          -7, -10, -11, -19)
+
+
 def get_user_ct_stats(user_id, lang='uk'):
     """#31: personal CT statistics for a user (read-only).
 
@@ -26,6 +35,11 @@ def get_user_ct_stats(user_id, lang='uk'):
       identifications — identifications counted per series: one per
                         (series, species) the user named, so a series with
                         two species counts twice and a 30-photo series once,
+      animal_series   — series (of the above) in which the user named at
+                        least one animal: a species or a group such as "Птах",
+                        dogs and cats included; empty, people, vehicles,
+                        livestock, "Інший вид" and "Неможливо визначити" do
+                        not count (PROFILE_NOT_ANIMAL_IDS),
       species_count   — unique species (species_id > 0),
       top_species     — top-5 [{name, count}] by number of series.
 
@@ -36,6 +50,9 @@ def get_user_ct_stats(user_id, lang='uk'):
     with engine.connect() as conn:
         agg = conn.execute(text("""
             SELECT COUNT(*) AS idents,
+                   COUNT(DISTINCT CASE WHEN species_id IS NOT NULL
+                                       AND species_id NOT IN :not_animal
+                                       THEN observation_id END) AS animals,
                    COUNT(DISTINCT observation_id) AS series,
                    COUNT(DISTINCT CASE WHEN species_id > 0 THEN species_id END) AS species
             FROM (
@@ -44,7 +61,8 @@ def get_user_ct_stats(user_id, lang='uk'):
                 JOIN photos p ON p.id = i.photo_id
                 WHERE i.user_id = :uid
             ) s
-        """), {"uid": user_id}).fetchone()
+        """).bindparams(bindparam("not_animal", expanding=True)),
+            {"uid": user_id, "not_animal": list(PROFILE_NOT_ANIMAL_IDS)}).fetchone()
 
         top_rows = conn.execute(text("""
             SELECT i.species_id AS sid, COUNT(DISTINCT p.observation_id) AS n
@@ -72,6 +90,7 @@ def get_user_ct_stats(user_id, lang='uk'):
     return {
         'series': (agg.series if agg else 0) or 0,
         'identifications': (agg.idents if agg else 0) or 0,
+        'animal_series': (agg.animals if agg else 0) or 0,
         'species_count': (agg.species if agg else 0) or 0,
         'top_species': top_species,
     }
