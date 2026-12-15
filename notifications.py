@@ -224,7 +224,7 @@ def _send_reminder_email(user, count, breakdown=None):
     series_word = _pluralize_uk(count, 'серія', 'серії', 'серій')
 
     msg = Message(
-        subject=f"У вас {count} {series_word} фото для ідентифікації, biomon",
+        subject=_encode_subject(f"У вас {count} {series_word} фото для ідентифікації, biomon"),
         recipients=[user.email],
     )
     # The opt-out instructions are spelled out click by click on purpose: there
@@ -270,3 +270,28 @@ def _pluralize_uk(n, form1, form2, form5):
     if 2 <= n1 <= 4:
         return form2
     return form5
+
+
+def _encode_subject(subject, max_chunk=30):
+    """RFC 2047 subject split at word boundaries, each space leading a chunk.
+
+    Header() splits long Cyrillic subjects wherever the byte budget ends and
+    leaves a space at the end of an encoded word; some mail clients trim it and
+    show "дляідентифікації". Here every chunk starts with its space instead, so
+    nothing a client trims carries meaning. An ASCII result passes Flask-Mail's
+    sanitize_subject unchanged.
+    """
+    import base64
+    words = subject.split(' ')
+    chunks, cur = [], words[0]
+    for w in words[1:]:
+        if len(cur) + 1 + len(w) > max_chunk:
+            chunks.append(cur)
+            cur = ' ' + w
+        else:
+            cur += ' ' + w
+    chunks.append(cur)
+    return ' '.join(
+        '=?utf-8?b?' + base64.b64encode(c.encode('utf-8')).decode('ascii') + '?='
+        for c in chunks
+    )
