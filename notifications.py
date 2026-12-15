@@ -27,11 +27,12 @@ except ImportError:  # pragma: no cover - host without the registry
 NOTIFICATION_KEY = 'ct_pending'
 
 
-def send_identification_reminders():
+def send_identification_reminders(dry_run=False):
     """Email every ct_verifier whose pending-series count is high enough.
 
     Iterates ct_verifier users that have an email, counts their pending series,
-    and sends a reminder to those at or above the threshold.
+    and sends a reminder to those at or above the threshold. ``dry_run``
+    counts and logs but sends nothing (``sent`` is then "would be sent").
 
     Returns:
         tuple[int, int]: (sent, skipped) — emails sent and users skipped.
@@ -70,10 +71,12 @@ def send_identification_reminders():
             breakdown = _pending_breakdown(ct_session, user)
             count = breakdown['total']
             if count >= 10:
-                _send_reminder_email(user, count, breakdown)
+                if not dry_run:
+                    _send_reminder_email(user, count, breakdown)
                 sent += 1
                 current_app.logger.info(
-                    f"Reminder sent: {user.email} ({count} series)"
+                    f"Reminder {'would be sent' if dry_run else 'sent'}: "
+                    f"{user.email} ({count} series)"
                 )
             else:
                 skipped += 1
