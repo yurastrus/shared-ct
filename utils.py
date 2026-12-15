@@ -7,7 +7,7 @@ import exifread
 from datetime import datetime, timedelta, date as _date
 from werkzeug.utils import secure_filename
 from PIL import Image
-from sqlalchemy import func, text
+from sqlalchemy import bindparam, func, text
 
 from flask import current_app
 from .database import get_ct_session, close_ct_session, get_ct_engine
@@ -23,21 +23,27 @@ def get_user_ct_stats(user_id, lang='uk'):
     Uses a separate engine connection (context manager guarantees it is
     closed — does not touch the scoped ct_session). Returns a dict:
       series          — unique series in which the user made identifications,
-      identifications — total identifications,
+      identifications — identifications counted per series: one per
+                        (series, species) the user named, so a series with
+                        two species counts twice and a 30-photo series once,
       species_count   — unique species (species_id > 0),
       top_species     — top-5 [{name, count}] by number of series.
+
+    /identify copies one answer onto every photo of the series, so counting
+    identification rows (or photos) inflated the number by the series length.
     """
     engine = get_ct_engine()
     with engine.connect() as conn:
         agg = conn.execute(text("""
-            -- DISTINCT photo: one person may hold several rows per photo (one
-            -- per species) since multi-species identification.
-            SELECT COUNT(DISTINCT i.photo_id) AS idents,
-                   COUNT(DISTINCT p.observation_id) AS series,
-                   COUNT(DISTINCT CASE WHEN i.species_id > 0 THEN i.species_id END) AS species
-            FROM identifications i
-            JOIN photos p ON p.id = i.photo_id
-            WHERE i.user_id = :uid
+            SELECT COUNT(*) AS idents,
+                   COUNT(DISTINCT observation_id) AS series,
+                   COUNT(DISTINCT CASE WHEN species_id > 0 THEN species_id END) AS species
+            FROM (
+                SELECT DISTINCT p.observation_id, i.species_id
+                FROM identifications i
+                JOIN photos p ON p.id = i.photo_id
+                WHERE i.user_id = :uid
+            ) s
         """), {"uid": user_id}).fetchone()
 
         top_rows = conn.execute(text("""
@@ -55,8 +61,8 @@ def get_user_ct_stats(user_id, lang='uk'):
             ids = [r.sid for r in top_rows]
             name_rows = conn.execute(text("""
                 SELECT id, common_name_ua, common_name_en, scientific_name
-                FROM species WHERE id = ANY(:ids)
-            """), {"ids": ids}).fetchall()
+                FROM species WHERE id IN :ids
+            """).bindparams(bindparam("ids", expanding=True)), {"ids": ids}).fetchall()
             names = {}
             for nr in name_rows:
                 names[nr.id] = ((nr.common_name_en if lang == 'en' else nr.common_name_ua)
