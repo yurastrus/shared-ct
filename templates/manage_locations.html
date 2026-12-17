@@ -1,4 +1,5 @@
 {% extends "ct_base.html" %}
+{% from '_coord_quality_fields.html' import coord_quality_fields, coord_quality_texts with context %}
 
 {% block title %}{{ _('Управління локаціями фотопасток') }}{% endblock %}
 
@@ -114,6 +115,7 @@
                             <input type="text" inputmode="decimal" pattern="-?\d+([.,]\d+)?" class="form-control form-control-sm" id="location-lon" placeholder="23.65000">
                         </div>
                     </div>
+                    {{ coord_quality_fields('location', small=True) }}
                     <small id="coord-hint" class="text-info d-block mb-2">
                         <i class="fas fa-map-marker-alt me-1"></i>{{ _('Клацніть на карті або введіть координати вручну.') }}
                     </small>
@@ -273,6 +275,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="{{ url_for('camera_traps.serve_ct_static', filename='js/visit_photos.js', lang_code=g.lang_code) }}?v=1"></script>
+<script src="{{ url_for('camera_traps.serve_ct_static', filename='js/coord_quality.js', lang_code=g.lang_code) }}?v=1"></script>
 <script>
 $(document).ready(function() {
     // Coord inputs: allow both period and comma as the decimal separator
@@ -634,6 +637,14 @@ $(document).ready(function() {
 
     // ─── EDIT FORM ────────────────────────────────────────────────
     {% if can_edit %}
+    const coordQuality = CoordQuality.attach({
+        prefix: 'location', lat: '#location-lat', lon: '#location-lon',
+        institutionIds: () => $('#institution-select').val() || [],
+        centroidsUrl: `/{{ g.lang_code }}/camera-traps/api/territory-centroids`,
+        texts: {{ coord_quality_texts() }},
+    });
+    $('#institution-select').on('change', () => coordQuality.refreshCentroids());
+
     function populateEditForm(data) {
         $('#location-id').val(data.id);
         $('#edit-form-title').text(`{{ _('Редагування:') }} ${data.name}`);
@@ -646,6 +657,7 @@ $(document).ready(function() {
         $('#location-lon').val(data.longitude);
         $('#biotope-select').val(data.biotope_ids).trigger('change');
         $('#institution-select').val(data.institution_ids).trigger('change');
+        coordQuality.setFrom(data);
     }
 
     $('#new-location-btn').on('click', function() {
@@ -655,6 +667,7 @@ $(document).ready(function() {
         $('#save-btn').text('{{ _("Створити") }}');
         $('#coord-hint').show();
         $('#delete-location-btn').hide();
+        coordQuality.reset();
         if (singleInstitutionId) {
             $('#institution-select').val([singleInstitutionId]).trigger('change');
         }
@@ -671,13 +684,16 @@ $(document).ready(function() {
         const locationId = $('#location-id').val();
         if (!$('#location-name').val().trim()) { alert('{{ _("Вкажіть назву локації.") }}'); return; }
         if (!($('#institution-select').val() || []).length) { alert('{{ _("Оберіть установу.") }}'); return; }
+        const quality = coordQuality.value();
+        if (quality.error) { alert(quality.error); return; }
         const dataToSave = {
             name: $('#location-name').val(),
             description: $('#location-description').val(),
             latitude: parseFloat($('#location-lat').val()),
             longitude: parseFloat($('#location-lon').val()),
             biotope_ids: $('#biotope-select').val().map(Number),
-            institution_ids: $('#institution-select').val().map(Number)
+            institution_ids: $('#institution-select').val().map(Number),
+            ...quality
         };
         fetch(`/{{ g.lang_code }}/camera-traps/api/update-location/${locationId}`, {
             method: 'POST',
@@ -716,13 +732,16 @@ $(document).ready(function() {
         if (!$('#location-name').val().trim()) { alert('{{ _("Вкажіть назву локації.") }}'); return; }
         if (isNaN(lat) || isNaN(lon)) { alert('{{ _("Вкажіть координати: клацніть на карті або введіть вручну.") }}'); return; }
         if (!($('#institution-select').val() || []).length) { alert('{{ _("Оберіть установу.") }}'); return; }
+        const quality = coordQuality.value();
+        if (quality.error) { alert(quality.error); return; }
 
         const dataToSend = {
             name: $('#location-name').val().trim(),
             description: $('#location-description').val().trim(),
             lat: lat, lon: lon,
             biotope_ids: $('#biotope-select').val().map(Number),
-            institution_ids: $('#institution-select').val().map(Number)
+            institution_ids: $('#institution-select').val().map(Number),
+            ...quality
         };
 
         fetch(`/{{ g.lang_code }}/camera-traps/api/location/create`, {

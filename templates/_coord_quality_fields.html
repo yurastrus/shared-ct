@@ -1,0 +1,44 @@
+{#- Coordinate quality of a new or edited location (coord_quality.py).
+    Used by upload_fast, upload_video and manage_locations; the behaviour is in
+    static/js/coord_quality.js (CoordQuality.attach). ids are prefixed so one
+    page can hold the block once per form. -#}
+{% macro coord_quality_fields(prefix, small=False) -%}
+{%- set sz = ' form-select-sm' if small else '' -%}
+{%- set isz = ' form-control-sm' if small else '' -%}
+<div class="mb-2 coord-quality" id="{{ prefix }}-cq">
+    <label class="form-label{{ ' form-label-sm' if small }} text-muted" for="{{ prefix }}-cq-preset">{{ _('Точність координат') }}</label>
+    <select class="form-select{{ sz }}" id="{{ prefix }}-cq-preset">
+        <option value="phone" data-m="20" selected>{{ _('Смартфон або побутовий GPS') }} (±20 {{ _('м') }})</option>
+        <option value="gps" data-m="10">{{ _('GPS-навігатор') }} (±10 {{ _('м') }})</option>
+        <option value="map" data-m="50">{{ _('Точка з карти чи супутникового знімка') }} (±50 {{ _('м') }})</option>
+        <option value="manual">{{ _('Інше: ввести вручну') }}</option>
+        <option value="centroid">{{ _('Позиція камери невідома: центр території') }}</option>
+    </select>
+    <div class="input-group{{ ' input-group-sm' if small }} mt-1" id="{{ prefix }}-cq-manual" hidden>
+        <input type="number" min="1" max="500000" step="1" class="form-control{{ isz }}"
+               id="{{ prefix }}-cq-meters" placeholder="30">
+        <span class="input-group-text">{{ _('м') }}</span>
+    </div>
+    <div class="mt-1" id="{{ prefix }}-cq-centroid" hidden>
+        <select class="form-select{{ sz }}" id="{{ prefix }}-cq-centroid-select"></select>
+    </div>
+    <small class="text-muted d-block mt-1" id="{{ prefix }}-cq-hint"></small>
+</div>
+{%- endmacro %}
+
+{% macro coord_quality_texts() -%}
+{{ {
+    'hintExact': _('Радіус, у межах якого стоїть камера. Точки до 250 м потрапляють на карти й у просторові аналізи.'),
+    'hintManual': _('Ціле число метрів. Понад 250 м точка не потрапляє на карти й у просторові аналізи, але рахується в трендах, добовій активності й підсумках установи.'),
+    'hintCentroid': _('Координати беруться з меж території, вводити їх не треба. Таке місце не показується на картах і не йде в просторові аналізи, але рахується в трендах, добовій активності й підсумках установи. Кілька камер можуть мати той самий центр: створіть окреме місце для кожної камери.'),
+    'chooseInstitution': _('Спершу виберіть установу.'),
+    'noCentroids': _('Для цієї установи центрів території ще немає. Введіть координати й точність вручну.'),
+    'choose': _('-- Виберіть частину території --'),
+    'loading': _('Завантаження…'),
+    'radius': _('радіус'),
+    'm': _('м'),
+    'km': _('км'),
+    'badMeters': _('Точність: ціле число метрів від 1 до 500000.'),
+    'pickCentroid': _('Виберіть центр території.'),
+} | tojson }}
+{%- endmacro %}

@@ -50,6 +50,7 @@ from typing import Optional
 from flask import current_app
 from sqlalchemy import text
 
+from . import coord_quality
 from .database import get_ct_engine
 
 
@@ -323,22 +324,27 @@ def assign_biotopes(
                     'Заповніть таблицю відповідностей в адмінпанелі.',
         }
 
+    # Land cover around a point only says something when the camera stood within
+    # the radius of it: territory centroids (and coarse points) are skipped.
+    precise = coord_quality.precise_sql('l', radius_m)
     engine = get_ct_engine()
     with engine.connect() as conn:
         if only_missing_locations:
-            loc_rows = conn.execute(text("""
+            loc_rows = conn.execute(text(f"""
                 SELECT l.id, l.latitude, l.longitude
                   FROM locations l
                  WHERE l.latitude IS NOT NULL AND l.longitude IS NOT NULL
+                   AND {precise}
                    AND NOT EXISTS (
                        SELECT 1 FROM location_biotopes lb WHERE lb.location_id = l.id
                    )
             """)).all()
         else:
-            loc_rows = conn.execute(text("""
+            loc_rows = conn.execute(text(f"""
                 SELECT id, latitude, longitude
                   FROM locations
                  WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+                   AND {coord_quality.precise_sql('', radius_m)}
             """)).all()
 
     points = [(int(r.id), float(r.latitude), float(r.longitude)) for r in loc_rows]

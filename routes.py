@@ -22,11 +22,12 @@ from .utils import (process_photo_batch, check_consensus_for_observation,
 from .database import get_ct_session, close_ct_session
 from .models import Location, Species, Photo, Observation, Identification, BehaviorType, Biotope, SpeciesYearlyTrend, SpeciesTrendTest, LocationMonthlyActivity, UploadBatch
 from .models import ServiceVisit, BatteryType, VisitPurpose, LocationStats, location_institutions, identification_behaviors, location_biotopes
-from .models import Deployment, LocationMergeLog
+from .models import Deployment, LocationMergeLog, TerritoryCentroid
 from .models import CameraTimestampProfile
 from app.models import User, Institution
 from .decorators import role_required
 from . import access as ct_access
+from . import coord_quality
 from .coord_privacy import CoordView
 from .data_export import get_ct_occurrence_data, _build_qc_exclusion_cond
 from .daily_analytics import fetch_raw_daily_data, calculate_activity_curve, generate_csv_export, calculate_overlap_matrix
@@ -4160,6 +4161,8 @@ def stats_locations(lang_code):
                     location_biotopes.c.biotope_id.in_(biotope_ids))))
 
         query = query.filter(Location.id.in_(valid_location_id_subquery()))
+        # A map: territory centroids (camera position unknown) stay off it.
+        query = query.filter(text(coord_quality.precise_sql('locations')))
 
         # QC exclusion (opt-in, authenticated users only). ORM query joins the
         # Observation model → correlate the subquery on the 'observations' alias.
@@ -4830,7 +4833,9 @@ def get_location_details(lang_code, location_id):
             'longitude': lon,
             'biotope_ids': biotope_ids,
             'description': location.description or '',
-            'institution_ids': institution_ids
+            'institution_ids': institution_ids,
+            'coordinate_uncertainty_m': location.coordinate_uncertainty_m,
+            'coordinate_category': location.coordinate_category,
         }), 200
         
     except Exception as e:
@@ -5279,6 +5284,79 @@ def next_observation_for_identification(lang_code):
     finally:
         close_ct_session()
 
+def _location_quality(ct_session, data, institution_ids):
+    """Coordinate quality of a location being created or edited (coord_quality.py).
+
+    Request keys: ``centroid_id`` (a territory_centroids row: the camera
+    position is unknown) or ``coordinate_uncertainty_m`` (whole metres, the
+    point was measured on site). Neither: 20 m, exact, as before the columns.
+
+    Returns (fields, None) or (None, error message). ``fields`` holds the
+    columns to set; for a centroid also latitude/longitude, taken from the
+    row and never from the browser.
+    """
+    centroid_id = data.get('centroid_id')
+    if centroid_id not in (None, ''):
+        try:
+            centroid = ct_session.get(TerritoryCentroid, int(centroid_id))
+        except (TypeError, ValueError):
+            centroid = None
+        if centroid is None:
+            return None, _('Центр території не знайдено.')
+        if institution_ids and centroid.institution_id not in institution_ids:
+            return None, _('Центр території належить іншій установі.')
+        return {
+            'latitude': centroid.latitude, 'longitude': centroid.longitude,
+            'coordinate_uncertainty_m': int(centroid.uncertainty_m),
+            'coordinate_category': coord_quality.CATEGORY_CENTROID,
+        }, None
+    raw = data.get('coordinate_uncertainty_m')
+    if raw in (None, ''):
+        uncertainty = coord_quality.LEGACY_UNCERTAINTY_M
+    else:
+        try:
+            uncertainty = coord_quality.parse_uncertainty(raw)
+        except (TypeError, ValueError):
+            return None, _('Точність координат має бути цілим числом метрів від 1 до %(max)s.',
+                           max=coord_quality.MAX_UNCERTAINTY_M)
+    return {'coordinate_uncertainty_m': uncertainty,
+            'coordinate_category': coord_quality.CATEGORY_EXACT}, None
+
+
+@camera_traps_bp.route('/api/territory-centroids')
+@login_required
+@role_required('manager')
+def api_territory_centroids(lang_code):
+    """Territory centroids of the given institutions, for the new-location forms.
+
+    Centres of protected areas are public knowledge, so any manager may list
+    any institution's; the location itself is still checked on create.
+    """
+    ct_session = get_ct_session()
+    try:
+        ids = [int(i) for i in request.args.getlist('institution_id') if str(i).isdigit()]
+        if not ids:
+            return jsonify({'centroids': []})
+        try:
+            rows = ct_session.query(TerritoryCentroid).filter(
+                TerritoryCentroid.institution_id.in_(ids)).order_by(
+                TerritoryCentroid.institution_id, TerritoryCentroid.area_km2.desc().nullslast(),
+                TerritoryCentroid.part_name).all()
+        except Exception:
+            # Table not created yet (scripts.init_coord_quality): no centroids, no error.
+            ct_session.rollback()
+            current_app.logger.warning('[ct] territory_centroids unreadable', exc_info=True)
+            return jsonify({'centroids': []})
+        return jsonify({'centroids': [{
+            'id': r.id, 'institution_id': r.institution_id, 'name': r.part_name,
+            'latitude': float(r.latitude), 'longitude': float(r.longitude),
+            'uncertainty_m': int(r.uncertainty_m),
+            'area_km2': float(r.area_km2) if r.area_km2 is not None else None,
+        } for r in rows]})
+    finally:
+        close_ct_session()
+
+
 @camera_traps_bp.route('/api/create-location', methods=['POST'])
 @login_required
 @role_required('manager')
@@ -5333,10 +5411,22 @@ def create_location(lang_code):
                 return jsonify({'success': False,
                                 'message': _('Оберіть установу, якою ви керуєте.')}), 403
 
-        existing = ct_session.query(Location).filter(
-            func.round(Location.latitude, 5) == round(lat_f, 5),
-            func.round(Location.longitude, 5) == round(lon_f, 5)
-        ).first()
+        quality, quality_error = _location_quality(ct_session, data, [institution_id])
+        if quality_error:
+            return jsonify({'success': False, 'message': quality_error}), 400
+        if quality['coordinate_category'] == coord_quality.CATEGORY_CENTROID:
+            lat, lon = quality.pop('latitude'), quality.pop('longitude')
+            lat_f, lon_f = float(lat), float(lon)
+
+        # Two cameras cannot share a measured point, but several cameras of one
+        # territory with unknown positions all hang on its centroid.
+        existing = None
+        if quality['coordinate_category'] == coord_quality.CATEGORY_EXACT:
+            existing = ct_session.query(Location).filter(
+                func.round(Location.latitude, 5) == round(lat_f, 5),
+                func.round(Location.longitude, 5) == round(lon_f, 5),
+                Location.coordinate_category == coord_quality.CATEGORY_EXACT,
+            ).first()
         if existing:
             current_app.logger.info(
                 f"[ct-upload] create-location duplicate user={current_user.id} "
@@ -5348,7 +5438,8 @@ def create_location(lang_code):
             latitude=lat,
             longitude=lon,
             description=description,
-            created_by_id=current_user.id
+            created_by_id=current_user.id,
+            **quality
         )
         ct_session.add(new_location)
         ct_session.flush()
@@ -5363,7 +5454,8 @@ def create_location(lang_code):
         ct_session.commit()
         current_app.logger.info(
             f"[ct-upload] create-location OK user={current_user.id} id={new_location.id} "
-            f"name={new_location.name!r} lat={lat_f} lon={lon_f} institution_id={institution_id}")
+            f"name={new_location.name!r} lat={lat_f} lon={lon_f} institution_id={institution_id} "
+            f"uncertainty={quality['coordinate_uncertainty_m']} category={quality['coordinate_category']}")
         return jsonify({'success': True, 'message': _('Нове місце успішно створено!'), 'location': {'id': new_location.id, 'name': new_location.name}}), 201
     except Exception as e:
         ct_session.rollback()
@@ -6939,6 +7031,20 @@ def update_location(lang_code, location_id):
         location.longitude = data.get('longitude', location.longitude)
         location.description = data.get('description', location.description)
 
+        # Coordinate quality only when the form sends it (older clients do not).
+        if 'centroid_id' in data or 'coordinate_uncertainty_m' in data:
+            inst_for_check = data.get('institution_ids')
+            if inst_for_check is None:
+                inst_for_check = [r[0] for r in ct_session.execute(
+                    select(location_institutions.c.institution_id).where(
+                        location_institutions.c.location_id == location_id)).fetchall()]
+            quality, quality_error = _location_quality(
+                ct_session, data, [int(i) for i in inst_for_check if str(i).isdigit()])
+            if quality_error:
+                return jsonify({'success': False, 'error': quality_error}), 400
+            for key, value in quality.items():
+                setattr(location, key, value)
+
         biotope_ids = data.get('biotope_ids', [])
         selected_biotopes = ct_session.query(Biotope).filter(Biotope.id.in_(biotope_ids)).all()
         location.biotopes = selected_biotopes
@@ -7009,12 +7115,19 @@ def api_create_location_admin(lang_code):
             if not all(i_id in user_inst_ids for i_id in institution_ids):
                 return jsonify({'success': False, 'error': _('Немає доступу до цієї установи.')}), 403
 
+        quality, quality_error = _location_quality(ct_session, data, institution_ids)
+        if quality_error:
+            return jsonify({'success': False, 'error': quality_error}), 400
+        if quality['coordinate_category'] == coord_quality.CATEGORY_CENTROID:
+            lat, lon = quality.pop('latitude'), quality.pop('longitude')
+
         new_location = Location(
             name=name,
             description=description or None,
             latitude=lat,
             longitude=lon,
-            created_by_id=current_user.id
+            created_by_id=current_user.id,
+            **quality
         )
         if biotope_ids:
             selected_biotopes = ct_session.query(Biotope).filter(Biotope.id.in_(biotope_ids)).all()
@@ -8414,6 +8527,7 @@ def api_distribution_map(lang_code):
                 AND o.status IN ('completed', 'archived')
                 AND DATE(o.series_start_time) BETWEEN :start_date AND :end_date
                 AND l.{VALID_LOCATION_SQL}
+                AND {coord_quality.precise_sql('l')}
                 AND ({inst_condition}){qc_clause}
             GROUP BY l.id, l.name, l.latitude, l.longitude,
                      l.latitude_public, l.longitude_public

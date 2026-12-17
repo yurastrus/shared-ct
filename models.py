@@ -79,6 +79,11 @@ class Location(CTBase):
     # from dashboards, exports, and analytics aggregation (see scripts/init_location_validity_ct.py).
     is_valid = Column(Boolean, default=True, nullable=False, server_default='true')
     invalid_note = Column(Text)  # Optional admin reason for marking the location invalid
+    # How far the stored point may be from the camera (coord_quality.py,
+    # scripts/init_coord_quality.py). Spatial analyses keep only 'exact' points
+    # within a limit; 'territory_centroid' means the camera position is unknown.
+    coordinate_uncertainty_m = Column(Integer, nullable=False, server_default='20')
+    coordinate_category = Column(String(30), nullable=False, server_default='exact')
 
     # Relationships
     observations = relationship('Observation', back_populates='location')
@@ -93,6 +98,29 @@ class Location(CTBase):
 
     def __repr__(self):
         return f'<Location {self.name}>'
+
+class TerritoryCentroid(CTBase):
+    """A point to hang a location on when the camera position is unknown.
+
+    One row per institution territory, or per separate part of it (isolated
+    massifs). Computed from the boundary in geodata by
+    scripts/build_territory_centroids.py: a point inside the part, and the
+    distance from it to the farthest point of the part as the uncertainty.
+    """
+    __tablename__ = 'territory_centroids'
+
+    id = Column(Integer, primary_key=True)
+    institution_id = Column(Integer, nullable=False, index=True)  # main DB institutions.id
+    part_name = Column(Text, nullable=False)
+    latitude = Column(Numeric(10, 5), nullable=False)
+    longitude = Column(Numeric(10, 5), nullable=False)
+    uncertainty_m = Column(Integer, nullable=False)
+    area_km2 = Column(Numeric(12, 2))
+    boundary_ref = Column(Text)
+    created_at = Column(DateTime, default=func.now())
+
+    __table_args__ = (UniqueConstraint('institution_id', 'part_name'),)
+
 
 class Biotope(CTBase):
     __tablename__ = 'biotopes'

@@ -19,6 +19,7 @@ from flask_login import current_user, login_required
 from . import camera_traps_bp
 from . import access as ct_access
 from . import gap_analysis as ga
+from . import coord_quality as cq
 from . import gap_metrics as gm
 from . import gbif_cache as gc
 from .coord_privacy import CoordView
@@ -106,7 +107,9 @@ def _gap_data(ct_session, p):
         return ga.fetch_gap_data(
             ct_session, inst_condition, inst_params,
             start_date=p['start'], end_date=p['end'], qc_exclude=list(p['qc_exclude']),
-            taxon=p['taxon'], exclude_species_ids=DOMESTIC_SPECIES_IDS, max_gap_days=max_gap)
+            taxon=p['taxon'], exclude_species_ids=DOMESTIC_SPECIES_IDS, max_gap_days=max_gap,
+            # Every layer here is placed by the point: territory centroids stay out.
+            max_uncertainty_m=cq.max_for_cell(min(gm.GRID_SCALES_M)))
     return key, _cache_get(key, build)
 
 

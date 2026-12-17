@@ -59,7 +59,9 @@ SCHEMA_URLS = {
 DEFAULT_TIMEZONE = 'Europe/Kyiv'
 INFERRED_GAP_DAYS = 15        # same as the coverage calendar / gap analysis
 MIN_VALID_YEAR = 2010         # photos without EXIF carry a 1900 placeholder
-COORDINATE_UNCERTAINTY_M = 20  # as coordinateUncertaintyInMeters in Darwin Core
+# Fallback only: the value comes from locations.coordinate_uncertainty_m
+# (coord_quality.py), 20 m for every point measured before that column.
+COORDINATE_UNCERTAINTY_M = 20
 COORDINATE_PRECISION = 0.00001  # locations.latitude is NUMERIC(10, 5)
 
 DEPLOYMENT_FIELDS = [
@@ -333,7 +335,7 @@ def deployment_row(dep, location, tz, habitat=''):
         'locationName': location.get('name') or '',
         'latitude': round(float(location['lat']), 5),
         'longitude': round(float(location['lon']), 5),
-        'coordinateUncertainty': COORDINATE_UNCERTAINTY_M,
+        'coordinateUncertainty': location.get('uncertainty_m') or COORDINATE_UNCERTAINTY_M,
         'deploymentStart': fmt_local(dep['start'], tz),
         'deploymentEnd': fmt_local(dep['end'], tz),
         'cameraID': src.get('camera_id') or src.get('serial_number') or '',
@@ -751,9 +753,10 @@ def fetch_and_build(out, filters, meta, media_url, tz_name=None):
         if not loc_ids:
             raise NoData()
 
-        locations = {r[0]: {'name': r[1], 'lat': r[2], 'lon': r[3]} for r in conn.execute(
-            text('SELECT id, name, latitude, longitude FROM locations WHERE id = ANY(:ids)'),
-            {'ids': loc_ids})}
+        locations = {r[0]: {'name': r[1], 'lat': r[2], 'lon': r[3], 'uncertainty_m': r[4]}
+                     for r in conn.execute(text(
+                         'SELECT id, name, latitude, longitude, coordinate_uncertainty_m '
+                         'FROM locations WHERE id = ANY(:ids)'), {'ids': loc_ids})}
         habitats = defaultdict(list)
         for lid, name in conn.execute(text("""
                 SELECT lb.location_id, COALESCE(b.name_en, b.name_ua)

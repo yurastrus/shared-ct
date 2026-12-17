@@ -442,6 +442,60 @@ keeps its own copy of both (submodules never import each other).
   `GET /<lang>/camera-traps/service-visit-photo/<id>/<thumb|full>`. The create route returns `visit_id`.
 - The service plan rows carry `photos` (newest 8 of the location, newest visit first).
 
+## Coordinate quality of locations (since 2026-12-17)
+
+Every location carries `coordinate_uncertainty_m` (whole metres, > 0) and
+`coordinate_category` (`exact` or `territory_centroid`); `coord_quality.py`
+holds the rule, `scripts/init_coord_quality.py` the DDL. All locations that
+existed before got **20 m and `exact`**, the value the exports always wrote,
+so every filter passes them and no result changed.
+
+**Why.** Photo sets from national parks often come without camera positions.
+They can still feed trends, diel activity, seasons and institution totals,
+where only the institution matters, but must stay out of anything placed by
+the point.
+
+**Rule.** A location is used where position matters only when
+`coordinate_category = 'exact'` AND `coordinate_uncertainty_m <= limit`
+(`is_precise` / `precise_sql`). The limit is a quarter of the spatial unit,
+not the unit itself, because a centroid can sit far from the real camera:
+`SPATIAL_MAX_UNCERTAINTY_M` = 1 km / 4 = 250 m.
+
+| Reader | Limit |
+| --- | --- |
+| gap page (grid, kernel, cell, biotopes) and the SDM atlas on top of it | 250 m (`fetch_gap_data(max_uncertainty_m=)`) |
+| dashboard location map (`/api/stats/locations`), species map (`/api/stats/distribution-map`) | 250 m |
+| biotope auto-assignment | the sampling radius (100 m) |
+| SDM `read_camera_locations` (shared-sdm, literal copy of the rule) | 250 m |
+| DOCX report | totals keep every location; maps skip imprecise ones; the effort table marks centroids with `≈` |
+| DwC CSV, Camtrap DP | every location, uncertainty from the column; centroids get their own `georeferenceSources` text, column set unchanged |
+| trends, diel activity, seasons, consensus, GBIF study area | every location (unchanged) |
+
+**Territory centroids.** `territory_centroids` (ct_db) holds one point per
+institution territory or per isolated part of it, built from the boundaries in
+geodata by `scripts/build_territory_centroids.py` (dry run by default): parts =
+polygons closer than 5 km merged, slivers under 1 km² skipped; point = centroid
+if inside the part, else the nearest point of the part; uncertainty = distance
+to the farthest point of the part, rounded up to 100 m. Institutions without a
+boundary in geodata (projects, steppe reserves) have none. Locations copy the
+values when created and never reference the row, so a rebuild moves nothing.
+
+**Forms.** `/upload-fast`, `/upload-video` (new place) and `/manage-locations`
+(create and edit) carry `_coord_quality_fields.html` + `static/js/coord_quality.js`:
+presets (smartphone 20 m, handheld GPS 10 m, map 50 m), manual whole metres, or
+"camera position unknown: centre of the territory". For a centroid the server
+takes latitude, longitude and uncertainty from the table, never from the
+browser, and checks that the centroid belongs to the location's institution.
+The duplicate-point check (409) applies only to `exact` points: several cameras
+of one territory hang on the same centroid, one location per camera, so camera
+days are not merged. Old clients that send no quality keys keep 20 m / exact.
+The legacy `/upload` page has no block and creates 20 m / exact locations.
+
+**Deploy.** `scripts.init_coord_quality --apply` BEFORE the code (the model
+declares the columns); then `scripts.build_territory_centroids --apply`;
+then shared-ct, shared-pam, shared-sdm pointers in biomon and myproject.
+Check on a schema-only copy of prod: `scripts.check_coord_quality_schema`.
+
 ## License: GNU AGPL-3.0
 
 Copyright (C) 2025–2026 Iurii Strus.

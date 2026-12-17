@@ -1,4 +1,5 @@
 {% extends "ct_base.html" %}
+{% from '_coord_quality_fields.html' import coord_quality_fields, coord_quality_texts with context %}
 
 {# ──────────────────────────────────────────────────────────────────────────
    Video upload (Beta).
@@ -146,6 +147,7 @@
                      class="form-control" id="new-loc-lon" placeholder="23.65000">
             </div>
           </div>
+          {{ coord_quality_fields('new-loc') }}
           <div id="location-feedback" class="mb-2"></div>
           <div class="d-flex gap-2">
             <button type="button" id="create-location-btn" class="btn btn-primary flex-fill">
@@ -360,6 +362,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="{{ url_for('camera_traps.serve_ct_static', filename='js/video_slice.js', lang_code=g.lang_code) }}?v=2"></script>
+<script src="{{ url_for('camera_traps.serve_ct_static', filename='js/coord_quality.js', lang_code=g.lang_code) }}?v=1"></script>
 <script>
 $(function () {
     'use strict';
@@ -520,6 +523,7 @@ $(function () {
         if (value === '0') {
             $('#new-location-fields').show();
             $('#new-loc-name,#new-loc-description,#new-loc-lat,#new-loc-lon').val('');
+            coordQuality.reset();
             $('#location-feedback').empty();
             markSelected(null);
             refreshButtons();
@@ -559,6 +563,14 @@ $(function () {
         $('#video-location-select').val('').trigger('change');
     });
 
+    const coordQuality = CoordQuality.attach({
+        prefix: 'new-loc', lat: '#new-loc-lat', lon: '#new-loc-lon',
+        institutionIds: () => $('#institution-select').val(),
+        centroidsUrl: `/${LANG}/camera-traps/api/territory-centroids`,
+        texts: {{ coord_quality_texts() }},
+    });
+    $('#institution-select').on('change', () => coordQuality.refreshCentroids());
+
     $('#create-location-btn').on('click', function () {
         const name = $('#new-loc-name').val().trim();
         const latitude = $('#new-loc-lat').val();
@@ -571,6 +583,8 @@ $(function () {
             $('#institution-select').select2('open');
             return alert({{ _('Оберіть установу або проєкт для нового місця.') | tojson }});
         }
+        const quality = coordQuality.value();
+        if (quality.error) { return alert(quality.error); }
 
         $.ajax({
             url: createLocationUrl, method: 'POST',
@@ -580,7 +594,8 @@ $(function () {
                 description: $('#new-loc-description').val().trim(),
                 latitude: latitude,
                 longitude: longitude,
-                institution_id: institutionId
+                institution_id: institutionId,
+                ...quality
             }),
             success: function (data) {
                 $('#location-feedback').removeClass('alert-danger')

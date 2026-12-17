@@ -36,6 +36,7 @@ from sqlalchemy import text
 
 from . import gap_metrics as gm
 from .consensus import consensus_ctes
+from . import coord_quality as cq
 from .coord_privacy import shown
 
 VERIFIED_STATUSES = ('completed', 'archived')
@@ -121,7 +122,7 @@ def _deployment_flag_sql(qc_exclude):
 
 def fetch_gap_data(session, inst_condition, inst_params, start_date=None, end_date=None,
                    qc_exclude=None, taxon='mammals', exclude_species_ids=(),
-                   max_gap_days=15):
+                   max_gap_days=15, max_uncertainty_m=None):
     """Read everything the gap analysis needs in four queries.
 
     Args:
@@ -133,6 +134,10 @@ def fetch_gap_data(session, inst_condition, inst_params, start_date=None, end_da
         taxon: key of TAXON_GROUPS.
         exclude_species_ids: species never counted (domestic animals).
         max_gap_days: gap filling between series days, as in the coverage calendar.
+        max_uncertainty_m: keep only locations whose point is exact and within
+            this many metres (coord_quality.py). None keeps every location
+            (institution totals in the report); the gap page passes a limit,
+            since every layer there is placed by the point.
     """
     from .data_export import _build_qc_exclusion_cond
 
@@ -144,23 +149,28 @@ def fetch_gap_data(session, inst_condition, inst_params, start_date=None, end_da
     qc_pred = _build_qc_exclusion_cond(qc_exclude or [], obs_alias='o')
     qc_clause = ('AND ' + qc_pred) if qc_pred else ''
     loc_where = f"l.is_valid IS NOT FALSE AND ({inst_condition})"
+    if max_uncertainty_m is not None:
+        loc_where += ' AND ' + cq.precise_sql('l', max_uncertainty_m)
 
     data = GapData()
 
     # 1. Locations in scope.
     rows = session.execute(text(f"""
-        SELECT l.id, l.name, l.latitude, l.longitude, l.latitude_public, l.longitude_public
+        SELECT l.id, l.name, l.latitude, l.longitude, l.latitude_public, l.longitude_public,
+               l.coordinate_category, l.coordinate_uncertainty_m
         FROM locations l
         WHERE {loc_where}
     """), params).fetchall()
-    for lid, name, lat, lon, lat_pub, lon_pub in rows:
+    for lid, name, lat, lon, lat_pub, lon_pub, category, uncertainty in rows:
         if lat is None or lon is None:
             continue
         x, y = gm.to_laea(lon, lat)
         # Exact point for every computation; lat_pub/lon_pub only for display
         # (coord_privacy.py).
         data.locations[lid] = {'name': name, 'lat': float(lat), 'lon': float(lon), 'x': x, 'y': y,
-                               'lat_pub': lat_pub, 'lon_pub': lon_pub}
+                               'lat_pub': lat_pub, 'lon_pub': lon_pub,
+                               'uncertainty_m': uncertainty,
+                               'precise': cq.is_precise(category, uncertainty)}
     if not data.locations:
         return data
 

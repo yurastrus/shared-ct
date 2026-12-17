@@ -3,6 +3,7 @@ from flask import current_app
 from sqlalchemy import text
 from .database import get_ct_engine
 from .consensus import consensus_ctes
+from .coord_quality import LEGACY_UNCERTAINTY_M, georeference_source
 from app.models import User
 
 # Whitelist of valid QC flag names — prevents SQL injection when building
@@ -214,6 +215,7 @@ def get_ct_occurrence_data(filters, limit=None, return_rows=False):
                         s.family, s.genus, s.establishment_means,
                         o.series_start_time,
                         l.latitude as lat, l.longitude as lon, l.name as location_name, l.state_province,
+                        l.coordinate_uncertainty_m AS coord_uncertainty_m, l.coordinate_category AS coord_category,
                         rc.max_quantity,
                         wi.identifier_user_ids,
                         'human_consensus'::text as row_kind,
@@ -239,6 +241,7 @@ def get_ct_occurrence_data(filters, limit=None, return_rows=False):
                         s.family, s.genus, s.establishment_means,
                         o.series_start_time,
                         l.latitude as lat, l.longitude as lon, l.name as location_name, l.state_province,
+                        l.coordinate_uncertainty_m AS coord_uncertainty_m, l.coordinate_category AS coord_category,
                         oc.max_quantity,
                         wi.identifier_user_ids,
                         -- Every person named the same species, but the series has not
@@ -305,6 +308,7 @@ def get_ct_occurrence_data(filters, limit=None, return_rows=False):
                         s.family, s.genus, s.establishment_means,
                         o.series_start_time,
                         l.latitude as lat, l.longitude as lon, l.name as location_name, l.state_province,
+                        l.coordinate_uncertainty_m AS coord_uncertainty_m, l.coordinate_category AS coord_category,
                         aip.animal_count as max_quantity,
                         NULL::text as identifier_user_ids,
                         'ai'::text as row_kind,
@@ -544,8 +548,11 @@ def get_ct_occurrence_data(filters, limit=None, return_rows=False):
                     'locality': row['location_name'],
                     'decimalLatitude': float(row['lat']), 'decimalLongitude': float(row['lon']),
                     'geodeticDatum': 'WGS84',
-                    'coordinateUncertaintyInMeters': 20,
-                    'georeferenceSources': 'GPS (smartphone)',
+                    # From the location (coord_quality.py): 20 m for every point
+                    # measured before the column existed, the territory radius for
+                    # a centroid. The column set never changes.
+                    'coordinateUncertaintyInMeters': row.get('coord_uncertainty_m') or LEGACY_UNCERTAINTY_M,
+                    'georeferenceSources': georeference_source(row.get('coord_category')),
                     'recordedBy': 'Automated camera trap'
                 })
 
