@@ -27,11 +27,15 @@
                     <button type="button" class="zoom-btn" id="invert-btn" onclick="toggleInvert()" title="{{ _('Інвертувати кольори') }}">☀</button>
                 </div>
                 
+                {# Thumbnail first (fast on mobile data), the original is swapped in
+                   by the script: at once on a wide screen, on first zoom on a phone. #}
                 <img id="photo-img"
-                    src="{{ url_for('camera_traps.serve_photo_file', photo_id=photo.id, kind='raw', lang_code=g.lang_code) }}" 
+                    src="{{ url_for('camera_traps.serve_photo_file', photo_id=photo.id, kind='thumb', lang_code=g.lang_code) }}"
+                    data-raw="{{ url_for('camera_traps.serve_photo_file', photo_id=photo.id, kind='raw', lang_code=g.lang_code) }}"
                     class="photo-viewer-img"
                     style="display:none"
                     alt="{{ _('Фото #') }}{{ photo.id }}">
+                <div id="photo-error" class="photo-error" hidden>{{ _('Не вдалося завантажити фото. Оновіть сторінку.') }}</div>
                 
                 <!-- Photo metadata -->
                 <div class="photo-meta">
@@ -39,16 +43,16 @@
                     <strong>{{ _('Час:') }}</strong> {{ photo.captured_at.strftime('%d.%m.%Y %H:%M:%S') }} |
                     <strong>{{ _('ID:') }}</strong> {{ photo.id }}
                 </div>
+            </div>
 
-                {# Owner of the image — shown under every frame, not just in the
-                   gallery: this is the full-size view people download from. #}
-                <div class="photo-copyright">
-                    {% if rights_holder %}
-                        {{ _('© Фото належать') }} {{ rights_holder }}. {{ _('Копіювання і поширення заборонене.') }}
-                    {% else %}
-                        {{ _('© Фото належать установі, яка веде спостереження. Копіювання і поширення заборонене.') }}
-                    {% endif %}
-                </div>
+            {# Owner of the image — shown under every frame, not just in the
+               gallery: this is the full-size view people download from. #}
+            <div class="photo-copyright">
+                {% if rights_holder %}
+                    {{ _('© Фото належать') }} {{ rights_holder }}. {{ _('Копіювання і поширення заборонене.') }}
+                {% else %}
+                    {{ _('© Фото належать установі, яка веде спостереження. Копіювання і поширення заборонене.') }}
+                {% endif %}
             </div>
         </div>
 
@@ -133,248 +137,247 @@
 
 {% block scripts %}
 <script>
-let currentZoom = 1;
-let isDragging = false;
-let dragStartX = 0;
-let dragStartY = 0;
-let initialScale = 1;
-let isInitialized = false;
-let translateX = 0;
-let translateY = 0;
-
 const photoImg = document.getElementById('photo-img');
 const photoContainer = document.getElementById('photo-container');
 const zoomLevelSpan = document.getElementById('zoom-level');
+const errorBox = document.getElementById('photo-error');
+const RAW_URL = photoImg.dataset.raw;
+const NEIGHBOUR_THUMBS = [
+{% for sp in series_photos if sp.index == current_photo_index - 1 or sp.index == current_photo_index + 1 %}
+    {{ url_for('camera_traps.serve_photo_file', photo_id=sp.id, kind='thumb', lang_code=g.lang_code)|tojson }},
+{% endfor %}
+];
 
-// Zoom functions.
-function zoomIn() {
-    currentZoom = Math.min(currentZoom * 1.2, 5);
-    updateZoom();
+// On a phone (or with data-saver) the thumbnail is shown first and the original
+// is fetched only when the user zooms in; on a wide screen it follows at once.
+const LAZY_RAW = window.matchMedia('(max-width: 992px)').matches ||
+    !!(navigator.connection && navigator.connection.saveData);
+const FIT_MARGIN = 0.9;
+
+let currentZoom = 1;
+let initialScale = 1;      // scale at which the whole frame fits the box
+let translateX = 0;
+let translateY = 0;
+let isInitialized = false;
+let rawRequested = false;
+let swapping = false;      // thumbnail -> original swap in progress
+let swapOldWidth = 0;
+let fellBackToRaw = false;
+
+function minZoom() { return initialScale * 0.5; }
+function maxZoom() { return Math.max(initialScale * 10, 2); }
+function clampZoom(z) { return Math.min(Math.max(z, minZoom()), maxZoom()); }
+function isZoomed() { return currentZoom > initialScale * 1.01; }
+
+function applyTransform() {
+    photoImg.style.transform =
+        `translate(calc(-50% + ${translateX}px), calc(-50% + ${translateY}px)) scale(${currentZoom})`;
+    // 100% = the frame fits the box.
+    zoomLevelSpan.textContent = Math.round(currentZoom / initialScale * 100) + '%';
+    photoContainer.classList.toggle('zoomed', isZoomed());
+    if (isZoomed()) ensureRaw();
 }
 
-function zoomOut() {
-    currentZoom = Math.max(currentZoom / 1.2, 0.1);
-    updateZoom();
-}
-
+function zoomIn()  { currentZoom = clampZoom(currentZoom * 1.2); applyTransform(); }
+function zoomOut() { currentZoom = clampZoom(currentZoom / 1.2); applyTransform(); }
 function resetZoom() {
     currentZoom = initialScale;
     translateX = 0;
     translateY = 0;
-    photoImg.style.transform = `translate(-50%, -50%) scale(${currentZoom})`;
-    updateZoomLevel();
+    applyTransform();
 }
 
-function updateZoom() {
-    // Save the position during zoom.
-    photoImg.style.transform = `translate(calc(-50% + ${translateX}px), calc(-50% + ${translateY}px)) scale(${currentZoom})`;
-    updateZoomLevel();
+function computeFit() {
+    const rect = photoContainer.getBoundingClientRect();
+    if (!rect.width || !rect.height || !photoImg.naturalWidth || !photoImg.naturalHeight) return null;
+    return Math.min(rect.width / photoImg.naturalWidth, rect.height / photoImg.naturalHeight) * FIT_MARGIN;
 }
 
-function updateZoomLevel() {
-    zoomLevelSpan.textContent = Math.round(currentZoom * 100) + '%';
-}
-
-function fitToContainer() {
-    // Prevent repeated calls after initialisation.
-    if (isInitialized) {
-        console.log('Already initialized, skipping fitToContainer');
-        return;
-    }
-    
-    const containerRect = photoContainer.getBoundingClientRect();
-    
-    // Check that the container has dimensions.
-    if (containerRect.width === 0 || containerRect.height === 0) {
-        console.log('Container not ready, retrying...');
-        setTimeout(fitToContainer, 100);
-        return;
-    }
-    
-    // Check that the image is loaded.
-    if (!photoImg.naturalWidth || !photoImg.naturalHeight) {
-        console.log('Image not ready, retrying...');
-        setTimeout(fitToContainer, 100);
-        return;
-    }
-    
-    console.log('Container dimensions:', {
-        width: containerRect.width,
-        height: containerRect.height
-    });
-    
-    console.log('Image natural dimensions:', {
-        width: photoImg.naturalWidth,
-        height: photoImg.naturalHeight
-    });
-    
-    // Calculate the scale to fit the image in the container.
-    const scaleX = containerRect.width / photoImg.naturalWidth;
-    const scaleY = containerRect.height / photoImg.naturalHeight;
-    
-    // Choose the smaller scale to ensure the photo fits fully.
-    // Multiply by 0.9 to leave a small margin from the edges.
-    const scale = Math.min(scaleX, scaleY) * 0.9;
-    
-    // Clamp the minimum scale.
-    initialScale = Math.max(scale, 0.1);
-    currentZoom = initialScale;
-    // Temporarily disable animation.
-    photoImg.classList.add('no-transition');
-
-    // Instantly apply the correct size and make the photo visible.
-    updateZoom(); // This sets the transform.
-    photoImg.classList.remove('start');
-   
-    // After a tiny delay, re-enable animation for future interactions (zoom, etc.).
-    requestAnimationFrame(() => {
-        photoImg.classList.remove('no-transition');
-    });
-    
-    // Mark initialisation as complete.
-    isInitialized = true;
-}
-
-// Initialise after page load.
-function initializePhotoViewer() {
-    console.log('Preloading image...');
-
-    const preload = new Image();
-    preload.src = photoImg.src;
-
-    preload.onload = function() {
-        const containerRect = photoContainer.getBoundingClientRect();
-
-        const scaleX = containerRect.width / preload.naturalWidth;
-        const scaleY = containerRect.height / preload.naturalHeight;
-        const scale = Math.min(scaleX, scaleY) * 0.9;
-
-        initialScale = Math.max(scale, 0.1);
-        currentZoom = initialScale;
-
-        // Apply the correct transform immediately.
-        photoImg.style.transform =
-            `translate(-50%, -50%) scale(${initialScale})`;
-        photoImg.style.display = 'block';
-        photoImg.style.opacity = '1';
-
-        isInitialized = true;
-        updateZoomLevel();
-        document.querySelector('.zoom-controls').style.visibility = 'visible';
+// Fetch the original in the background and swap it in without a visible jump.
+function ensureRaw() {
+    if (rawRequested || !RAW_URL) return;
+    rawRequested = true;
+    const pre = new Image();
+    pre.onload = function () {
+        if (pre.naturalWidth === photoImg.naturalWidth) return;  // no original: server sent the thumbnail
+        swapping = true;
+        swapOldWidth = photoImg.naturalWidth;
+        photoImg.classList.add('no-transition');
+        photoImg.src = RAW_URL;
     };
+    pre.src = RAW_URL;
 }
 
-// Handle window resize.
+function initViewer() {
+    if (isInitialized) return;
+    const fit = computeFit();
+    if (fit === null) { setTimeout(initViewer, 100); return; }
+    initialScale = fit;
+    currentZoom = fit;
+    photoImg.classList.add('no-transition');
+    photoImg.style.display = 'block';
+    applyTransform();
+    requestAnimationFrame(() => photoImg.classList.remove('no-transition'));
+    document.querySelector('.zoom-controls').style.visibility = 'visible';
+    isInitialized = true;
+    if (!LAZY_RAW) ensureRaw();
+    // Warm the cache for the neighbouring frames: the arrows reload the page.
+    NEIGHBOUR_THUMBS.forEach(u => { new Image().src = u; });
+}
+
+photoImg.addEventListener('load', function () {
+    if (swapping) {
+        // Same view, different pixel size: keep the picture the same size on screen.
+        const ratio = swapOldWidth / photoImg.naturalWidth;
+        currentZoom *= ratio;
+        initialScale *= ratio;
+        swapping = false;
+        applyTransform();
+        requestAnimationFrame(() => photoImg.classList.remove('no-transition'));
+        return;
+    }
+    initViewer();
+});
+
+photoImg.addEventListener('error', function () {
+    if (swapping) { swapping = false; photoImg.classList.remove('no-transition'); return; }
+    if (!isInitialized && !fellBackToRaw && RAW_URL) {   // no thumbnail: use the original
+        fellBackToRaw = true;
+        rawRequested = true;
+        photoImg.src = RAW_URL;
+        return;
+    }
+    if (!isInitialized) errorBox.hidden = false;
+});
+
+// The image may have finished loading before this script ran.
+if (photoImg.complete && photoImg.naturalWidth) initViewer();
+
+// Keep the frame fitted when the box changes (rotation, address bar).
 let resizeTimeout;
-window.addEventListener('resize', function() {
+window.addEventListener('resize', function () {
     clearTimeout(resizeTimeout);
-    resizeTimeout = setTimeout(function() {
-        // Recalculate on resize only if zoom is at its initial level.
-        if (Math.abs(currentZoom - initialScale) < 0.01) {
-            isInitialized = false;
-            fitToContainer();
-        }
+    resizeTimeout = setTimeout(function () {
+        if (!isInitialized || isZoomed()) return;
+        const fit = computeFit();
+        if (fit === null) return;
+        initialScale = fit;
+        resetZoom();
     }, 250);
 });
 
-// Run initialisation.
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initializePhotoViewer);
-} else {
-    initializePhotoViewer();
+// Mouse wheel.
+photoContainer.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    const next = clampZoom(currentZoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2));
+    if (next !== currentZoom) { currentZoom = next; applyTransform(); }
+}, { passive: false });
+
+// Pointer gestures (mouse, pen and touch): drag to pan when zoomed, pinch to
+// zoom, horizontal swipe to change frame when not zoomed, double tap to zoom.
+const pointers = new Map();
+let pinch = null;
+let swipe = null;
+let lastTap = 0;
+
+function pointerCentre() {
+    const pts = [...pointers.values()];
+    return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2,
+             d: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) };
 }
 
-// Also call after full page load.
-window.addEventListener('load', function() {
-    if (!isInitialized) {
-        setTimeout(fitToContainer, 200);
+function goTo(selector) {
+    const a = document.querySelector(selector);
+    if (a) window.location.href = a.href;
+}
+
+photoContainer.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('.zoom-controls, .nav-arrow')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    photoContainer.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    photoImg.classList.add('no-transition');
+    if (pointers.size === 2) {
+        const c = pointerCentre();
+        const r = photoContainer.getBoundingClientRect();
+        pinch = { d: c.d, zoom: currentZoom, tx: translateX, ty: translateY,
+                  ox: c.x - r.left - r.width / 2, oy: c.y - r.top - r.height / 2 };
+        swipe = null;
+    } else if (pointers.size === 1) {
+        swipe = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false };
+    }
+    if (isZoomed()) photoContainer.classList.add('dragging');
+});
+
+photoContainer.addEventListener('pointermove', function (e) {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (swipe && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 10) swipe.moved = true;
+    if (pointers.size === 2 && pinch) {
+        const c = pointerCentre();
+        const r = photoContainer.getBoundingClientRect();
+        const nowX = c.x - r.left - r.width / 2;
+        const nowY = c.y - r.top - r.height / 2;
+        const z = clampZoom(pinch.zoom * c.d / pinch.d);
+        const k = z / pinch.zoom;
+        currentZoom = z;
+        translateX = nowX - (pinch.ox - pinch.tx) * k;
+        translateY = nowY - (pinch.oy - pinch.ty) * k;
+        applyTransform();
+    } else if (pointers.size === 1 && isZoomed()) {
+        translateX += dx;
+        translateY += dy;
+        applyTransform();
     }
 });
 
-// Mouse-wheel zoom.
-photoContainer.addEventListener('wheel', function(e) {
-    e.preventDefault();
-    
-    // Save the cursor position relative to the container.
-    const rect = photoContainer.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    
-    // Determine the zoom direction.
-    const zoomFactor = e.deltaY < 0 ? 1.2 : 1/1.2;
-    const newZoom = Math.min(Math.max(currentZoom * zoomFactor, 0.1), 5);
-    
-    // If the zoom changed.
-    if (newZoom !== currentZoom) {
-        currentZoom = newZoom;
-        updateZoom();
+function endPointer(e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    photoImg.classList.remove('no-transition');
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size > 0) { swipe = null; return; }   // one finger left after a pinch
+    photoContainer.classList.remove('dragging');
+    const s = swipe;
+    swipe = null;
+    if (!s || e.type === 'pointercancel') return;
+    const dx = e.clientX - s.x;
+    const dy = e.clientY - s.y;
+    const dt = Date.now() - s.t;
+    if (!s.moved && dt < 300) {                          // a tap
+        const now = Date.now();
+        if (now - lastTap < 350) {                       // double tap / double click
+            if (isZoomed()) resetZoom();
+            else { currentZoom = clampZoom(initialScale * 2.5); applyTransform(); }
+            lastTap = 0;
+        } else {
+            lastTap = now;
+        }
+        return;
     }
-});
-
-// Photo dragging.
-photoImg.addEventListener('mousedown', function(e) {
-    if (currentZoom <= initialScale) return;
-    
-    isDragging = true;
-    photoContainer.classList.add('dragging');
-    
-    // Save the initial mouse position.
-    dragStartX = e.clientX;
-    dragStartY = e.clientY;
-    
-    e.preventDefault();
-});
-
-document.addEventListener('mousemove', function(e) {
-    if (!isDragging) return;
-    
-    // Calculate the offset.
-    const deltaX = e.clientX - dragStartX;
-    const deltaY = e.clientY - dragStartY;
-    
-    // Update the position.
-    translateX += deltaX;
-    translateY += deltaY;
-    
-    // Update the starting position for the next move.
-    dragStartX = e.clientX;
-    dragStartY = e.clientY;
-    
-    // Apply the transformation.
-    photoImg.style.transform = `translate(calc(-50% + ${translateX}px), calc(-50% + ${translateY}px)) scale(${currentZoom})`;
-});
-
-document.addEventListener('mouseup', function() {
-    if (isDragging) {
-        isDragging = false;
-        photoContainer.classList.remove('dragging');
+    if (!isZoomed() && dt < 700 && Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+        goTo(dx < 0 ? '.nav-arrow.next' : '.nav-arrow.prev');
     }
-});
+}
+photoContainer.addEventListener('pointerup', endPointer);
+photoContainer.addEventListener('pointercancel', endPointer);
 
 // Prevent text selection during drag.
-photoImg.addEventListener('selectstart', function(e) {
-    e.preventDefault();
-});
+photoImg.addEventListener('selectstart', e => e.preventDefault());
+photoImg.addEventListener('dragstart', e => e.preventDefault());
 
 // Keyboard navigation.
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'ArrowLeft') {
-        const prevBtn = document.querySelector('.nav-arrow.prev');
-        if (prevBtn) window.location.href = prevBtn.href;
-    } else if (e.key === 'ArrowRight') {
-        const nextBtn = document.querySelector('.nav-arrow.next');
-        if (nextBtn) window.location.href = nextBtn.href;
-    } else if (e.key === 'Escape') {
-        resetZoom();
-    } else if (e.key === '+' || e.key === '=') {
-        zoomIn();
-    } else if (e.key === '-' || e.key === '_') {
-        zoomOut();
-    }
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') goTo('.nav-arrow.prev');
+    else if (e.key === 'ArrowRight') goTo('.nav-arrow.next');
+    else if (e.key === 'Escape') resetZoom();
+    else if (e.key === '+' || e.key === '=') zoomIn();
+    else if (e.key === '-' || e.key === '_') zoomOut();
 });
-
-// Initial zoom level update.
-updateZoomLevel();
 
 // Expose functions globally for onclick handlers.
 window.zoomIn = zoomIn;
