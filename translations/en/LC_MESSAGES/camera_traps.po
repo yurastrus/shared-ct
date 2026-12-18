@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-17 17:04+0200\n"
+"POT-Creation-Date: 2026-12-18 09:14+0200\n"
 "PO-Revision-Date: 2026-06-11 00:00+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -91,7 +91,7 @@ msgid "Додаткові теги"
 msgstr "Additional tags"
 
 #: app/camera_traps/forms.py:53
-#: app/camera_traps/templates/identification.html:243
+#: app/camera_traps/templates/identification.html:244
 msgid "У вибране"
 msgstr "Favorite"
 
@@ -178,8 +178,8 @@ msgid "Серію позначено на повторний розгляд."
 msgstr "Series flagged for review."
 
 #: app/camera_traps/routes.py:255
-#: app/camera_traps/templates/identification.html:2001
-#: app/camera_traps/templates/identification.html:2002
+#: app/camera_traps/templates/identification.html:2017
+#: app/camera_traps/templates/identification.html:2018
 msgid "Помилка позначення серії."
 msgstr "Failed to flag the series."
 
@@ -509,7 +509,7 @@ msgid "Один вид указано двічі."
 msgstr "The same species is listed twice."
 
 #: app/camera_traps/routes.py:4639
-#: app/camera_traps/templates/identification.html:560
+#: app/camera_traps/templates/identification.html:561
 msgid "«Пусто» не можна поєднувати з іншими видами."
 msgstr "\"Empty\" cannot be combined with other species."
 
@@ -551,12 +551,12 @@ msgid "Недостатньо прав для режиму перегляду"
 msgstr "Insufficient permissions for review mode"
 
 #: app/camera_traps/routes.py:5183
-#: app/camera_traps/templates/identification.html:568
+#: app/camera_traps/templates/identification.html:569
 msgid "Немає серій для перегляду, які б відповідали критеріям."
 msgstr "No series available for review that match the criteria."
 
 #: app/camera_traps/routes.py:5185
-#: app/camera_traps/templates/identification.html:567
+#: app/camera_traps/templates/identification.html:568
 msgid "Вітаємо! Ви ідентифікували всі доступні серії фотографій."
 msgstr "Congratulations! You have identified all available photo series."
 
@@ -668,7 +668,7 @@ msgstr "Unknown species"
 
 #: app/camera_traps/routes.py:5906
 #: app/camera_traps/templates/identification.html:126
-#: app/camera_traps/templates/identification.html:686
+#: app/camera_traps/templates/identification.html:687
 msgid "-- Всі види --"
 msgstr "-- All species --"
 
@@ -1036,7 +1036,7 @@ msgid "Латинська назва"
 msgstr "Scientific name"
 
 #: app/camera_traps/species_admin.py:44
-#: app/camera_traps/templates/identification.html:363
+#: app/camera_traps/templates/identification.html:364
 #: app/camera_traps/templates/species_admin_list.html:102
 msgid "Українська назва"
 msgstr "Ukrainian name"
@@ -1144,21 +1144,21 @@ msgstr "Proposal approved: %(v)s votes, %(r)s series recounted."
 
 #: app/camera_traps/species_proposals.py:38
 #: app/camera_traps/templates/gap_analysis.html:129
-#: app/camera_traps/templates/identification.html:324
-#: app/camera_traps/templates/identification.html:368
+#: app/camera_traps/templates/identification.html:325
+#: app/camera_traps/templates/identification.html:369
 msgid "Ссавці"
 msgstr "Mammals"
 
 #: app/camera_traps/species_proposals.py:38
 #: app/camera_traps/templates/gap_analysis.html:130
-#: app/camera_traps/templates/identification.html:326
-#: app/camera_traps/templates/identification.html:369
+#: app/camera_traps/templates/identification.html:327
+#: app/camera_traps/templates/identification.html:370
 msgid "Птахи"
 msgstr "Birds"
 
 #: app/camera_traps/species_proposals.py:38
 #: app/camera_traps/templates/ct_service_plan.html:38
-#: app/camera_traps/templates/identification.html:370
+#: app/camera_traps/templates/identification.html:371
 msgid "Інше"
 msgstr "Other"
 
@@ -1837,7 +1837,7 @@ msgid "Останні запити"
 msgstr "Recent requests"
 
 #: app/camera_traps/templates/admin.html:106
-#: app/camera_traps/templates/identification.html:556
+#: app/camera_traps/templates/identification.html:557
 #: app/camera_traps/templates/upload_video.html:242
 msgid "Час"
 msgstr "Time"
@@ -2177,7 +2177,7 @@ msgid "За локаціями"
 msgstr "By location"
 
 #: app/camera_traps/templates/admin.html:388
-#: app/camera_traps/templates/identification.html:555
+#: app/camera_traps/templates/identification.html:556
 #: app/camera_traps/templates/upload.html:30
 #: app/camera_traps/templates/upload_fast.html:154
 #: app/camera_traps/templates/upload_video.html:99
@@ -2187,7 +2187,7 @@ msgstr "Location"
 
 #: app/camera_traps/templates/admin.html:389
 #: app/camera_traps/templates/gallery.html:222
-#: app/camera_traps/templates/identification.html:557
+#: app/camera_traps/templates/identification.html:558
 #: app/camera_traps/templates/manage_locations.html:846
 #: app/camera_traps/templates/manage_locations.html:971
 #: app/camera_traps/templates/photo_viewer.html:74
@@ -4233,19 +4233,19 @@ msgid "Час:"
 msgstr "Time:"
 
 #: app/camera_traps/templates/gallery.html:229
-#: app/camera_traps/templates/identification.html:571
+#: app/camera_traps/templates/identification.html:572
 #: app/camera_traps/templates/photo_viewer.html:52
 msgid "© Фото належать"
 msgstr "© Photos belong to"
 
 #: app/camera_traps/templates/gallery.html:229
-#: app/camera_traps/templates/identification.html:572
+#: app/camera_traps/templates/identification.html:573
 #: app/camera_traps/templates/photo_viewer.html:52
 msgid "Копіювання і поширення заборонене."
 msgstr "Copying and redistribution are prohibited."
 
 #: app/camera_traps/templates/gallery.html:230
-#: app/camera_traps/templates/identification.html:573
+#: app/camera_traps/templates/identification.html:574
 #: app/camera_traps/templates/photo_viewer.html:54
 msgid ""
 "© Фото належать установі, яка веде спостереження. Копіювання і поширення "
@@ -4753,7 +4753,7 @@ msgid "Рахую…"
 msgstr "Calculating…"
 
 #: app/camera_traps/templates/gap_analysis.html:303
-#: app/camera_traps/templates/identification.html:566
+#: app/camera_traps/templates/identification.html:567
 msgid "Не вдалося завантажити дані."
 msgstr "Could not load the data."
 
@@ -5047,22 +5047,22 @@ msgstr "Any AI species"
 
 #: app/camera_traps/templates/identification.html:50
 #: app/camera_traps/templates/identification.html:54
-#: app/camera_traps/templates/identification.html:751
+#: app/camera_traps/templates/identification.html:752
 msgid "Будь-який"
 msgstr "Any"
 
 #: app/camera_traps/templates/identification.html:51
-#: app/camera_traps/templates/identification.html:759
+#: app/camera_traps/templates/identification.html:760
 msgid "AI ще не виконував класифікацію — список порожній."
 msgstr "AI has not been run yet — the list is empty."
 
 #: app/camera_traps/templates/identification.html:57
-#: app/camera_traps/templates/identification.html:755
+#: app/camera_traps/templates/identification.html:756
 msgid "Не пусто (будь-яке визначення)"
 msgstr "Not empty (any detection)"
 
 #: app/camera_traps/templates/identification.html:62
-#: app/camera_traps/templates/identification.html:756
+#: app/camera_traps/templates/identification.html:757
 msgid "Лише тварини"
 msgstr "Animals only"
 
@@ -5112,7 +5112,7 @@ msgid "Користувач:"
 msgstr "User:"
 
 #: app/camera_traps/templates/identification.html:120
-#: app/camera_traps/templates/identification.html:680
+#: app/camera_traps/templates/identification.html:681
 msgid "-- Всі користувачі --"
 msgstr "-- All users --"
 
@@ -5129,7 +5129,7 @@ msgid "Відкрити у повному розмірі"
 msgstr "Open in full size"
 
 #: app/camera_traps/templates/identification.html:162
-#: app/camera_traps/templates/identification.html:244
+#: app/camera_traps/templates/identification.html:245
 #: app/camera_traps/templates/photo_viewer.html:27
 msgid "Інвертувати кольори"
 msgstr "Invert colours"
@@ -5177,7 +5177,7 @@ msgid "Гарячі клавіші (?)"
 msgstr "Keyboard shortcuts (?)"
 
 #: app/camera_traps/templates/identification.html:195
-#: app/camera_traps/templates/identification.html:247
+#: app/camera_traps/templates/identification.html:248
 msgid "⌨ увімк."
 msgstr "⌨ on"
 
@@ -5235,27 +5235,31 @@ msgid "Повернутися до попередньої надісланої �
 msgstr "Go back to the previously submitted series"
 
 #: app/camera_traps/templates/identification.html:237
-#: app/camera_traps/templates/identification.html:268
+#: app/camera_traps/templates/identification.html:269
 msgid "Надіслати"
 msgstr "Send"
 
 #: app/camera_traps/templates/identification.html:238
+msgid "Обрати «Пусто» і одразу надіслати"
+msgstr "Select \"Empty\" and send immediately"
+
+#: app/camera_traps/templates/identification.html:239
 msgid "Тег із цим номером (номер видно біля тегу)"
 msgstr "Tag with this number (shown next to the tag)"
 
-#: app/camera_traps/templates/identification.html:239
+#: app/camera_traps/templates/identification.html:240
 msgid "Кількість особин 1…9, Shift+0 = 10"
 msgstr "Number of individuals 1…9, Shift+0 = 10"
 
-#: app/camera_traps/templates/identification.html:240
+#: app/camera_traps/templates/identification.html:241
 msgid "Вписати кількість вручну: Enter або Esc повертає до клавіш"
 msgstr "Type the count by hand: Enter or Esc returns to the keys"
 
-#: app/camera_traps/templates/identification.html:241
+#: app/camera_traps/templates/identification.html:242
 msgid "Пошук тегу: набрати назву, потім цифра або Enter; Esc закриває"
 msgstr "Tag search: type a name, then a digit or Enter; Esc closes"
 
-#: app/camera_traps/templates/identification.html:242
+#: app/camera_traps/templates/identification.html:243
 msgid ""
 "Пошук виду: Enter обирає перший знайдений; Esc очищає, повторний Esc "
 "виходить з пошуку"
@@ -5263,15 +5267,15 @@ msgstr ""
 "Species search: Enter picks the first match; Esc clears, a second Esc "
 "leaves the search"
 
-#: app/camera_traps/templates/identification.html:245
+#: app/camera_traps/templates/identification.html:246
 msgid "Світла / темна тема"
 msgstr "Light / dark theme"
 
-#: app/camera_traps/templates/identification.html:246
+#: app/camera_traps/templates/identification.html:247
 msgid "Показати / сховати цю довідку"
 msgstr "Show / hide this help"
 
-#: app/camera_traps/templates/identification.html:247
+#: app/camera_traps/templates/identification.html:248
 msgid ""
 "Кнопка біля автопрокрутки вмикає клавіші (спершу вимкнені, вибір "
 "запам’ятовується); Ctrl+Enter діє завжди"
@@ -5279,7 +5283,7 @@ msgstr ""
 "The button next to autoplay turns the keys on (off at first, the choice "
 "is remembered); Ctrl+Enter always works"
 
-#: app/camera_traps/templates/identification.html:257
+#: app/camera_traps/templates/identification.html:258
 msgid ""
 "Клавіші не діють, коли курсор у текстовому полі (коментар, кількість, "
 "пошук). Розкладка клавіатури значення не має."
@@ -5287,79 +5291,79 @@ msgstr ""
 "Shortcuts are off while the cursor is in a text field (comment, count, "
 "search). The keyboard layout does not matter."
 
-#: app/camera_traps/templates/identification.html:267
+#: app/camera_traps/templates/identification.html:268
 msgid "Повернутися до попередньої серії, щоб виправити відповідь"
 msgstr "Go back to the previous series to correct your answer"
 
-#: app/camera_traps/templates/identification.html:269
+#: app/camera_traps/templates/identification.html:270
 msgid "Пропустити"
 msgstr "Skip"
 
-#: app/camera_traps/templates/identification.html:270
+#: app/camera_traps/templates/identification.html:271
 msgid "Позначити серію на повторний розгляд"
 msgstr "Flag this series for review"
 
-#: app/camera_traps/templates/identification.html:287
+#: app/camera_traps/templates/identification.html:288
 msgid "Зберегти обраний вид, кількість і теги та обрати ще один вид у цій серії"
 msgstr ""
 "Keep the selected species, count and tags, and pick another species for "
 "this series"
 
-#: app/camera_traps/templates/identification.html:287
+#: app/camera_traps/templates/identification.html:288
 msgid "ще вид"
 msgstr "species"
 
-#: app/camera_traps/templates/identification.html:305
+#: app/camera_traps/templates/identification.html:306
 msgid "Пошук виду…"
 msgstr "Search species…"
 
-#: app/camera_traps/templates/identification.html:306
+#: app/camera_traps/templates/identification.html:307
 msgid "Enter обирає перший знайдений вид, Esc очищає пошук"
 msgstr "Enter picks the first match, Esc clears the search"
 
-#: app/camera_traps/templates/identification.html:307
-#: app/camera_traps/templates/identification.html:524
+#: app/camera_traps/templates/identification.html:308
+#: app/camera_traps/templates/identification.html:525
 msgid "Нічого не знайдено"
 msgstr "Nothing found"
 
-#: app/camera_traps/templates/identification.html:308
+#: app/camera_traps/templates/identification.html:309
 msgid "Запропонувати вид"
 msgstr "Propose a species"
 
-#: app/camera_traps/templates/identification.html:312
+#: app/camera_traps/templates/identification.html:313
 msgid "Загальні опції"
 msgstr "General Options"
 
-#: app/camera_traps/templates/identification.html:325
+#: app/camera_traps/templates/identification.html:326
 msgid "Свійські тварини"
 msgstr "Domestic animals"
 
-#: app/camera_traps/templates/identification.html:327
+#: app/camera_traps/templates/identification.html:328
 #: app/camera_traps/templates/institution_verification_stats.html:223
 msgid "Інші"
 msgstr "Other"
 
-#: app/camera_traps/templates/identification.html:347
+#: app/camera_traps/templates/identification.html:348
 msgid "Запропоновані (чекають перевірки)"
 msgstr "Proposed (awaiting review)"
 
-#: app/camera_traps/templates/identification.html:360
+#: app/camera_traps/templates/identification.html:361
 msgid "Виду немає у списку"
 msgstr "Species not in the list"
 
-#: app/camera_traps/templates/identification.html:365
+#: app/camera_traps/templates/identification.html:366
 msgid "Латинська назва (якщо знаєте)"
 msgstr "Scientific name (if you know it)"
 
-#: app/camera_traps/templates/identification.html:367
+#: app/camera_traps/templates/identification.html:368
 msgid "Група…"
 msgstr "Group…"
 
-#: app/camera_traps/templates/identification.html:372
+#: app/camera_traps/templates/identification.html:373
 msgid "Запропонувати й обрати"
 msgstr "Propose and select"
 
-#: app/camera_traps/templates/identification.html:373
+#: app/camera_traps/templates/identification.html:374
 msgid ""
 "Вид потрапить у список очікування. Адміністратор перевірить і додасть "
 "його, тоді ваш голос зарахується за цей вид."
@@ -5367,34 +5371,34 @@ msgstr ""
 "The species goes to a waiting list. An administrator will check and add "
 "it, and then your vote counts for this species."
 
-#: app/camera_traps/templates/identification.html:558
+#: app/camera_traps/templates/identification.html:559
 msgid "Будь ласка, виберіть вид, або опцію \"Пусто\"."
 msgstr "Please select a species, or the \"Empty\" option."
 
-#: app/camera_traps/templates/identification.html:559
+#: app/camera_traps/templates/identification.html:560
 msgid "Спершу оберіть вид, потім натисніть «+ ще вид»."
 msgstr "Select a species first, then click \"+ species\"."
 
-#: app/camera_traps/templates/identification.html:561
+#: app/camera_traps/templates/identification.html:562
 msgid "Прибрати"
 msgstr "Remove"
 
-#: app/camera_traps/templates/identification.html:562
+#: app/camera_traps/templates/identification.html:563
 msgid "Повернути у форму, щоб змінити"
 msgstr "Put back into the form to change it"
 
-#: app/camera_traps/templates/identification.html:563
+#: app/camera_traps/templates/identification.html:564
 msgid "ос."
 msgstr "ind."
 
-#: app/camera_traps/templates/identification.html:564
+#: app/camera_traps/templates/identification.html:565
 #: app/camera_traps/templates/manage_deployments.html:702
 #: app/camera_traps/templates/manage_locations.html:726
 #: app/camera_traps/templates/service_log.html:350
 msgid "Помилка збереження:"
 msgstr "Save error:"
 
-#: app/camera_traps/templates/identification.html:565
+#: app/camera_traps/templates/identification.html:566
 msgid ""
 "Сторінка надто довго була відкрита без дій, і сервер її вже не приймає. "
 "Відповідь не збережено. Перезавантажте сторінку, будь ласка. "
@@ -5404,11 +5408,11 @@ msgstr ""
 "accepts it. Your answer was not saved. Please reload the page. Reload "
 "now?"
 
-#: app/camera_traps/templates/identification.html:569
+#: app/camera_traps/templates/identification.html:570
 msgid "Залишилось:"
 msgstr "Remaining:"
 
-#: app/camera_traps/templates/identification.html:570
+#: app/camera_traps/templates/identification.html:571
 msgid ""
 "У дужках — серії, які вже хтось ідентифікував; ви теж можете додати свою "
 "думку."
@@ -5416,49 +5420,49 @@ msgstr ""
 "In brackets — series someone has already identified; you can add your "
 "opinion too."
 
-#: app/camera_traps/templates/identification.html:574
+#: app/camera_traps/templates/identification.html:575
 msgid ""
 "Спершу перегляньте всі фото серії (стрілки або автопрокрутка). Не "
 "переглянуто:"
 msgstr "View every photo of the series first (arrows or autoplay). Not yet viewed:"
 
-#: app/camera_traps/templates/identification.html:575
+#: app/camera_traps/templates/identification.html:576
 msgid "Додано до списку очікування й обрано:"
 msgstr "Added to the waiting list and selected:"
 
-#: app/camera_traps/templates/identification.html:576
+#: app/camera_traps/templates/identification.html:577
 msgid "Цей вид уже запропонували, обрано:"
 msgstr "This species has already been proposed, selected:"
 
-#: app/camera_traps/templates/identification.html:577
+#: app/camera_traps/templates/identification.html:578
 msgid "Цей вид уже є у списку, обрано:"
 msgstr "This species is already in the list, selected:"
 
-#: app/camera_traps/templates/identification.html:578
+#: app/camera_traps/templates/identification.html:579
 msgid "Не вдалося запропонувати вид."
 msgstr "Could not propose the species."
 
-#: app/camera_traps/templates/identification.html:842
+#: app/camera_traps/templates/identification.html:843
 msgid "Кількість"
 msgstr "Count"
 
-#: app/camera_traps/templates/identification.html:870
+#: app/camera_traps/templates/identification.html:871
 msgid "AI пропонує"
 msgstr "AI suggests"
 
-#: app/camera_traps/templates/identification.html:871
+#: app/camera_traps/templates/identification.html:872
 msgid "впевненість"
 msgstr "confidence"
 
-#: app/camera_traps/templates/identification.html:872
+#: app/camera_traps/templates/identification.html:873
 msgid "особин"
 msgstr "individuals"
 
-#: app/camera_traps/templates/identification.html:1211
+#: app/camera_traps/templates/identification.html:1212
 msgid "Не вдалося створити GIF. Спробуйте ще раз."
 msgstr "Could not create the GIF. Please try again."
 
-#: app/camera_traps/templates/identification.html:1985
+#: app/camera_traps/templates/identification.html:2001
 msgid "Коментар до позначки (за бажанням):"
 msgstr "Comment for the flag (optional):"
 

@@ -235,6 +235,7 @@
                             (['Shift+→'], _('Пропустити серію')),
                             (['Shift+←'], _('Повернутися до попередньої надісланої серії')),
                             (['Ctrl+Enter'], _('Надіслати')),
+                            (['Ctrl+0'], _('Обрати «Пусто» і одразу надіслати')),
                             (['1…9', '0'], _('Тег із цим номером (номер видно біля тегу)')),
                             (['Shift+1…9', 'Shift+0'], _('Кількість особин 1…9, Shift+0 = 10')),
                             (['Q'], _('Вписати кількість вручну: Enter або Esc повертає до клавіш')),
@@ -1895,6 +1896,21 @@ $(document).ready(function() {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || code === 'Enter' || code === 'NumpadEnter')) {
             e.preventDefault();
             if (e.repeat) return;
+            if (unseenPhotoCount() > 0) warnUnseenPhotos();
+            else submitBtn.trigger('click');
+            return;
+        }
+        // Ctrl+0: pick "Empty" and send at once (like clicking it, then Send).
+        // Works from anywhere, like Ctrl+Enter. Replaces any chips/tags/count.
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey
+                && (code === 'Digit0' || code === 'Numpad0')) {
+            e.preventDefault();
+            if (e.repeat) return;
+            const $empty = $(`input[name="{{ form.species.name }}"][value="${EMPTY_SPECIES_ID}"]`);
+            if (!$empty.length) return;
+            resetSpeciesEntries();
+            clearFormEntry();
+            $empty.prop('checked', true).trigger('change');
             if (unseenPhotoCount() > 0) warnUnseenPhotos();
             else submitBtn.trigger('click');
             return;
