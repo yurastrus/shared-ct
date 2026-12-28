@@ -329,6 +329,46 @@ def return_observation(lang_code, obs_id):
     return redirect(url_for('camera_traps.admin_flagged_list', lang_code=g.lang_code))
 
 
+@camera_traps_bp.route('/admin/flagged/return-selected', methods=['POST'])
+@login_required
+@role_required('admin')
+def return_flagged_observations(lang_code):
+    """Return the ticked series of the flagged list for identification.
+
+    ``obs_ids``: one value per ticked card. The rest keep their flags and
+    comments. All or nothing, in one transaction.
+    """
+    ids = {int(x) for x in request.form.getlist('obs_ids')
+           if x.isascii() and x.isdigit()}
+    ct_session = get_ct_session()
+    try:
+        returned = []
+        for obs in ct_session.query(Observation).filter(
+                Observation.id.in_(ids), Observation.flagged.is_(True)).all():
+            note = obs.flag_note
+            needed = return_for_identification(obs, ct_session)
+            if needed is not None:
+                returned.append((obs.id, needed, note))
+        ct_session.commit()
+        # The comments leave the page together with the flags; the log keeps them.
+        for obs_id, needed, note in returned:
+            current_app.logger.info(
+                f"Observation {obs_id} returned for identification by "
+                f"{current_user.username} (selected list), closes from {needed} "
+                f"voters; flag: {note!r}")
+        if returned:
+            flash(_('Повернуто на визначення серій: %(n)s.', n=len(returned)), 'success')
+        else:
+            flash(_('Немає серій, які можна повернути.'), 'warning')
+    except Exception as e:
+        ct_session.rollback()
+        current_app.logger.error(f"Error returning flagged observations: {e}")
+        flash(_('Помилка повернення серій.'), 'danger')
+    finally:
+        close_ct_session()
+    return redirect(url_for('camera_traps.admin_flagged_list', lang_code=g.lang_code))
+
+
 @camera_traps_bp.route('/admin/flagged')
 @login_required
 @role_required('admin')

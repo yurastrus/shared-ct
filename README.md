@@ -157,6 +157,7 @@ All routes are prefixed with `/<lang>/camera-traps`. `<lang>` is a two-letter lo
 | `POST` | `/observation/<id>/flag` | Flag a series for re-review |
 | `POST` | `/observation/<id>/unflag` | Unflag a series |
 | `POST` | `/observation/<id>/return` | Admin: put a series back into the identification queue (see below) |
+| `POST` | `/admin/flagged/return-selected` | Admin: the same for the ticked series of the list (`obs_ids`, repeated) |
 
 The identification view and the photo viewer (`/photo/<photo_id>`) each include a client-side colour-invert toggle (☀ button). State persists across photo navigation via `sessionStorage`.
 

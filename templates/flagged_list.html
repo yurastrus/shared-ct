@@ -15,6 +15,16 @@
     {% if not items %}
         <p class="text-muted">{{ _('Наразі немає позначених серій.') }}</p>
     {% else %}
+    {% if items|selectattr('can_return')|list %}
+    <form method="post" id="return-selected" class="flagged-select-bar"
+          action="{{ url_for('camera_traps.return_flagged_observations', lang_code=g.lang_code) }}"
+          data-confirm="{{ _('Повернути вибрані серії на визначення? Попередні відповіді лишаються, але кожній серії знадобляться нові люди. Позначки й коментарі цих серій зі списку зникнуть. Вибрано:') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="button" class="btn btn-secondary" id="select-all-btn"
+                data-all="{{ _('Вибрати всі') }}" data-none="{{ _('Зняти вибір') }}">{{ _('Вибрати всі') }}</button>
+        <button type="submit" class="btn btn-warning" id="return-selected-btn" disabled>&#8635; {{ _('Повернути вибрані в чергу') }} (<span id="selected-count">0</span>)</button>
+    </form>
+    {% endif %}
     <div class="flagged-grid">
         {% for it in items %}
         <div class="flagged-card">
@@ -26,6 +36,12 @@
             <div class="flagged-thumb flagged-thumb--empty">—</div>
             {% endif %}
             <div class="flagged-card__body">
+                {% if it.can_return %}
+                <label class="flagged-pick">
+                    <input type="checkbox" name="obs_ids" value="{{ it.id }}" form="return-selected" autocomplete="off">
+                    {{ _('Вибрати') }}
+                </label>
+                {% endif %}
                 <div class="flagged-card__meta">
                     <span class="flagged-loc">{{ it.location_name }}</span>
                     <span class="flagged-time">{{ it.series_start_time.strftime('%d.%m.%Y %H:%M') }}</span>
@@ -81,5 +97,30 @@
 <script>
 document.querySelectorAll('.flagged-return').forEach(form =>
     form.addEventListener('submit', e => { if (!confirm(form.dataset.confirm)) e.preventDefault(); }));
+
+(function () {
+    const form = document.getElementById('return-selected');
+    if (!form) return;
+    const boxes = [...document.querySelectorAll('input[name="obs_ids"]')];
+    const allBtn = document.getElementById('select-all-btn');
+    const picked = () => boxes.filter(b => b.checked).length;
+    function refresh() {
+        const n = picked();
+        document.getElementById('selected-count').textContent = n;
+        document.getElementById('return-selected-btn').disabled = !n;
+        allBtn.textContent = n === boxes.length ? allBtn.dataset.none : allBtn.dataset.all;
+        boxes.forEach(b => b.closest('.flagged-card').classList.toggle('flagged-card--picked', b.checked));
+    }
+    allBtn.addEventListener('click', () => {
+        const on = picked() < boxes.length;
+        boxes.forEach(b => { b.checked = on; });
+        refresh();
+    });
+    boxes.forEach(b => b.addEventListener('change', refresh));
+    form.addEventListener('submit', e => {
+        if (!confirm(form.dataset.confirm + ' ' + picked() + '.')) e.preventDefault();
+    });
+    window.addEventListener('pageshow', refresh);
+})();
 </script>
 {% endblock %}
