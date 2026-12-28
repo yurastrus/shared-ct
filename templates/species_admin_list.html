@@ -93,14 +93,19 @@
         <span class="text-muted">{{ _('Показано') }}: <strong id="sp-count">{{ rows|length }}</strong></span>
     </div>
 
+    <p class="text-muted">{{ _('Стовпець «Зберігати фото»: з галочкою мініатюри завершених серій лишаються на сервері назавжди, без галочки нічна очистка видаляє фото серій, де визначено лише такі види.') }}</p>
+
     <div class="sp-table-wrap">
-    <table class="table table-sm sp-table">
+    <table class="table table-sm sp-table"
+           data-keep-url="{{ url_for('camera_traps.species_keep_photos', lang_code=g.lang_code) }}"
+           data-csrf="{{ csrf_token() }}" data-error="{{ _('Не вдалося зберегти.') }}">
         <thead>
             <tr>
                 <th></th>
                 <th data-sortable>{{ _('Латинська назва') }}</th>
                 <th data-sortable>{{ _('Українська назва') }}</th>
                 <th data-sortable>{{ _('Англійська назва') }}</th>
+                <th data-sortable>{{ _('Зберігати фото') }}</th>
                 <th data-sortable>{{ _('Категорія') }}</th>
                 <th data-sortable>{{ _('Клас') }}</th>
                 <th data-sortable>{{ _('Ряд') }}</th>
@@ -121,6 +126,11 @@
                 <td><em>{{ r.scientific_name }}</em></td>
                 <td>{{ r.common_name_ua or '' }}</td>
                 <td>{{ r.common_name_en or '' }}</td>
+                <td class="text-center" data-sort="{{ 1 if r.keep_photos else 0 }}">
+                    <input type="checkbox" class="sp-keep" data-id="{{ r.id }}" autocomplete="off"
+                           aria-label="{{ _('Зберігати фото') }}: {{ r.common_name_ua or r.scientific_name }}"
+                           {% if r.keep_photos %}checked{% endif %}
+                           {% if r.id in always_kept_ids %}disabled title="{{ _('Фото цієї категорії зберігаються завжди.') }}"{% endif %}></td>
                 <td>{{ r.category or '' }}</td>
                 <td>{{ r['class'] or '' }}</td>
                 <td>{{ r.order_rank or '' }}</td>
@@ -139,5 +149,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('camera_traps.serve_ct_static', filename='js/species_admin.js', lang_code=g.lang_code) }}?v=3"></script>
+<script src="{{ url_for('camera_traps.serve_ct_static', filename='js/species_admin.js', lang_code=g.lang_code) }}?v=4"></script>
 {% endblock %}

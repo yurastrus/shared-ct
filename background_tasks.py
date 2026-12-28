@@ -2,7 +2,7 @@
 import os, shutil
 from datetime import datetime, timedelta
 from flask import current_app
-from sqlalchemy import func, and_, or_, text
+from sqlalchemy import bindparam, func, and_, or_, text
 from sqlalchemy.orm import selectinload
 
 from .database import get_ct_session, close_ct_session
@@ -36,10 +36,96 @@ def _kept_by_consensus_ids(ct_session):
     return [r[0] for r in rows]
 
 
+def _disposable_ids(ct_session, extra_species_id=None):
+    """Completed series whose images the cleanup may delete.
+
+    EVERY accepted species must have species.keep_photos = FALSE (checkbox on
+    /admin/species), so a cow together with a wolf is kept even when cows are
+    not. Same consensus rule
+    as every statistic (consensus.py). A series without an accepted species is
+    kept; so are those waiting for an operator (_kept_by_consensus_ids), even if
+    their category is unticked. ``extra_species_id`` answers "what if this one
+    were unticked too".
+    """
+    ids = [r[0] for r in ct_session.query(Species.id).filter(Species.keep_photos.is_(False))]
+    if extra_species_id is not None:
+        ids.append(extra_species_id)
+    if not ids:
+        return []
+    rows = ct_session.execute(text(
+        "WITH " + consensus_ctes(
+            """FROM identifications i JOIN photos p ON i.photo_id = p.id
+               JOIN observations o ON o.id = p.observation_id
+               WHERE o.status = 'completed'""") + """
+        SELECT observation_id FROM RankedConsensus
+        WHERE accepted
+        GROUP BY observation_id
+        HAVING COUNT(*) = COUNT(CASE WHEN species_id IN :ids THEN 1 END)""")
+        .bindparams(bindparam('ids', expanding=True)), {'ids': ids})
+    kept = set(_kept_by_consensus_ids(ct_session))
+    return [r[0] for r in rows if r[0] not in kept]
+
+
+def count_newly_deletable(ct_session, species_id):
+    """(series, photos) the cleanup would delete in addition if this species
+    were unticked. Ignores CLEANUP_DAYS: younger series follow a day later."""
+    extra = set(_disposable_ids(ct_session, species_id)) - set(_disposable_ids(ct_session))
+    if not extra:
+        return 0, 0
+    row = ct_session.query(
+        func.count(func.distinct(Observation.id)), func.count(Photo.id)
+    ).join(Photo, Photo.observation_id == Observation.id).filter(
+        Observation.id.in_(extra),
+        Observation.flagged.is_(False),
+        Photo.status == 'completed',
+        Photo.is_favorite.is_(False),
+    ).one()
+    return row[0], row[1]
+
+
+def _delete_kept_originals(ct_session, raw_dir, threshold_date):
+    """Delete the originals of series whose thumbnails are kept for good.
+
+    Only the thumbnail is permanent. Walks the files actually in raw/ (originals
+    are opt-in, so there are few) instead of the ever-growing completed series.
+    Flagged series and those waiting for an operator keep the original.
+    """
+    try:
+        names = os.listdir(raw_dir)
+    except OSError:
+        return 0
+    if not names:
+        return 0
+    rows = ct_session.query(Photo.system_filename).join(
+        Observation, Observation.id == Photo.observation_id
+    ).join(
+        Identification, Identification.photo_id == Photo.id
+    ).filter(
+        Photo.system_filename.in_(names),
+        Photo.status == 'completed',
+        Photo.is_favorite.is_(False),
+        Observation.status == 'completed',
+        Observation.flagged.is_(False),
+        ~Observation.id.in_(_kept_by_consensus_ids(ct_session)),
+    ).group_by(Photo.id).having(
+        func.max(Identification.created_at) < threshold_date
+    ).all()
+    deleted = 0
+    for (name,) in rows:
+        try:
+            os.remove(os.path.join(raw_dir, name))
+            deleted += 1
+        except OSError as e:
+            current_app.logger.warning(f"Failed to remove original {name}: {e}")
+    return deleted
+
+
 def cleanup_old_photos():
     """Find completed observations older than the configured period that are not "favorites".
 
-    Deletes their raw + thumbnail files and updates their status to 'archived'.
+    For series with only species.keep_photos = FALSE (empty, human): deletes raw + thumbnail files and
+    updates their status to 'archived'. Every other series stays 'completed' with
+    its thumbnails; only its originals are deleted (2026-12-28).
     Operates at the observation level.
 
     Optimized (2026-05-25): semantics unchanged, only speed/reliability improved.
@@ -51,11 +137,7 @@ def cleanup_old_photos():
          fails, the files are intact (safe to retry); if os.remove fails after
          a successful commit, the file becomes an orphan (picked up by the
          new cleanup module in cleanup.py).
-      4. species_id=-2 is the "Other" category in the species reference
-         (Identification without a determined species); a series whose
-         CONSENSUS includes it is intentionally NOT archived because it needs
-         operator review. (Until 2026-10-30 any single "Other" vote kept a
-         series forever, even one that closed as another species.)
+      4. Eligibility by consensus is a positive list, see _disposable_ids.
       5. Series flagged for re-review are never archived (2026-10-30).
     """
     ct_session = get_ct_session()
@@ -87,8 +169,6 @@ def cleanup_old_photos():
     try:
         # OPTIMIZATION #1: selectinload — photos are loaded in one
         # query `WHERE observation_id IN (...)`, not via N+1 round-trips.
-        # OPTIMIZATION #4: species_id=-2 is the "Other" category in the
-        # species reference; series whose consensus includes it are NOT archived.
         old_observations = ct_session.query(Observation).join(
             Photo, Observation.id == Photo.observation_id
         ).join(
@@ -102,11 +182,8 @@ def cleanup_old_photos():
             # (Before 2026-10-30 flagged series were archived like any other
             # and two of the three flagged on prod had lost every photo.)
             Observation.flagged.is_(False),
-            # Kept by consensus: "Other species" accepted, or "not
-            # identifiable" with fewer than five verifiers. A lone "Other" vote
-            # in a series that closed as roe deer used to keep it forever: 397
-            # series / 1913 photos on prod, 2026-10-30.
-            ~Observation.id.in_(_kept_by_consensus_ids(ct_session)),
+            # Only series of species with keep_photos = FALSE lose their images.
+            Observation.id.in_(_disposable_ids(ct_session)),
             # A series is only truly archivable if it has at least one photo the
             # job will actually archive: status='completed' AND not a favorite.
             # A series whose photos are ALL favorites can never reach
@@ -123,6 +200,10 @@ def cleanup_old_photos():
         ).having(
             func.max(Identification.created_at) < threshold_date
         ).all()
+
+        originals = _delete_kept_originals(ct_session, raw_dir, threshold_date)
+        if originals:
+            current_app.logger.info(f"Background task: deleted {originals} originals of kept series.")
 
         if not old_observations:
             current_app.logger.info("Background task: No completed observations found for archival.")
@@ -376,11 +457,8 @@ def get_cleanup_statistics():
             # (Before 2026-10-30 flagged series were archived like any other
             # and two of the three flagged on prod had lost every photo.)
             Observation.flagged.is_(False),
-            # Kept by consensus: "Other species" accepted, or "not
-            # identifiable" with fewer than five verifiers. A lone "Other" vote
-            # in a series that closed as roe deer used to keep it forever: 397
-            # series / 1913 photos on prod, 2026-10-30.
-            ~Observation.id.in_(_kept_by_consensus_ids(ct_session)),
+            # Only series of species with keep_photos = FALSE lose their images.
+            Observation.id.in_(_disposable_ids(ct_session)),
             # A series is only truly archivable if it has at least one photo the
             # job will actually archive: status='completed' AND not a favorite.
             # A series whose photos are ALL favorites can never reach

@@ -49,6 +49,9 @@ class Species(CTBase):
     # Red Data Book of Ukraine 2021 category code (species_admin.REDBOOK_CODES),
     # NULL = not listed. Created by scripts/init_redbook2021.py.
     redbook2021 = Column(String(30))
+    # FALSE = the nightly cleanup deletes the images of completed series with only
+    # such species. Edited on /admin/species, created by scripts/init_species_keep_photos.py.
+    keep_photos = Column(Boolean, default=True, server_default=text('true'), nullable=False)
 
     # Relationships
     identifications = relationship('Identification', back_populates='species')

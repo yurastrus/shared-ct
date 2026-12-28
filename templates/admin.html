@@ -300,7 +300,7 @@
             <div class="admin-action">
                 <div class="admin-action__info">
                     <p class="admin-action__title">{{ _('Видалити визначені фото') }}</p>
-                    <p class="admin-action__desc">{{ _('Видаляє файли фото, для яких уже завершено ідентифікацію. Мініатюри залишаються.') }}</p>
+                    <p class="admin-action__desc">{{ _('Видаляє фото завершених серій, де визначено лише види без галочки «Зберігати фото» в довіднику видів. В інших завершених серіях стирає тільки оригінали, мініатюри залишаються.') }}</p>
                 </div>
                 <form action="{{ url_for('camera_traps.manual_cleanup', lang_code=g.lang_code) }}" method="post">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>

@@ -58,6 +58,42 @@
         });
     });
 
+    // ── list page: "keep photos" checkbox, saved at once ──
+    // Unticking means deletion at night: the server first answers how many
+    // series that hits, and only a confirmed second request saves it.
+    var table = document.querySelector('.sp-table[data-keep-url]');
+    function postKeep(box, confirmed) {
+        return fetch(table.dataset.keepUrl, {
+            method: 'POST', credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': table.dataset.csrf},
+            body: JSON.stringify({species_id: Number(box.dataset.id), keep: box.checked,
+                                  confirm: confirmed})
+        }).then(function (r) {
+            return r.json().then(function (d) {
+                if (!r.ok) throw new Error(d.error || table.dataset.error);
+                return d;
+            });
+        });
+    }
+    if (table) table.addEventListener('change', function (ev) {
+        var box = ev.target;
+        if (!box.classList.contains('sp-keep')) return;
+        var wanted = box.checked;
+        box.disabled = true;
+        postKeep(box, false).then(function (d) {
+            if (!d.needs_confirm) return d;
+            return window.confirm(d.message) ? postKeep(box, true) : {keep: !wanted};
+        }).then(function (d) {
+            box.checked = d.keep;
+        }).catch(function (e) {
+            box.checked = !wanted;
+            window.alert(e instanceof SyntaxError ? table.dataset.error : e.message);
+        }).then(function () {
+            box.disabled = false;
+            box.closest('td').dataset.sort = box.checked ? '1' : '0';
+        });
+    });
+
     // ── edit page: "add new" toggles a text input ──
     var form = document.getElementById('sp-form');
     if (!form) return;

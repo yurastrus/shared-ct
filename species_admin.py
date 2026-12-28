@@ -11,7 +11,7 @@ nobody retypes "Mammalia". The Red Book category is a fixed list (the
 Plain SQL over a whitelisted column list keeps it testable on SQLite. The PAM
 module has its own copy (submodules are independent, copies may diverge).
 """
-from flask import render_template, request, redirect, url_for, flash, g, abort, current_app
+from flask import jsonify, render_template, request, redirect, url_for, flash, g, abort, current_app
 from flask_login import login_required
 from sqlalchemy import text
 
@@ -60,13 +60,18 @@ CHOICE_COLUMNS = tuple(f[0] for f in FIELDS if f[2] == 'choice')
 # ai_runner looks these rows up by Latin name; renaming them breaks AI runs.
 LOCKED_NAMES = ('empty', 'Homo sapiens')
 
+# "Other species": the cleanup never deletes it, whatever the checkbox says.
+ALWAYS_KEPT_IDS = (-2,)
+
 
 def _q(col):
     return '"class"' if col == 'class' else col
 
 
 def list_species(conn):
-    cols = ', '.join(_q(c) for c in COLUMNS)
+    # keep_photos is not in FIELDS on purpose: the edit form posts every field,
+    # so a form opened before a change would silently untick it.
+    cols = ', '.join(_q(c) for c in COLUMNS + ('keep_photos',))
     rows = conn.execute(text(f'SELECT id, {cols} FROM species ORDER BY scientific_name'))
     return [dict(r._mapping) for r in rows]
 
@@ -164,9 +169,50 @@ def species_admin_list(lang_code):
         rows = list_species(conn)
     proposals = _proposals_context()
     return render_template('species_admin_list.html', rows=rows,
+                           always_kept_ids=ALWAYS_KEPT_IDS,
                            redbook_labels=REDBOOK_LABELS,
                            redbook_rank={c: f'{i:02d}' for i, c in enumerate(REDBOOK_CODES)},
                            **proposals)
+
+
+@camera_traps_bp.route('/admin/species/keep-photos', methods=['POST'])
+@login_required
+@role_required('admin')
+def species_keep_photos(lang_code):
+    """Tick / untick "keep photos". Unticking deletes files at the next cleanup,
+    so without ``confirm`` it only answers how many series that would hit.
+    The id is in the body: the category ids are negative, <int:> rejects them."""
+    from .background_tasks import count_newly_deletable
+    from .database import get_ct_session, close_ct_session
+    from .models import Species
+    data = request.get_json(silent=True) or {}
+    species_id, keep = data.get('species_id'), data.get('keep')
+    if type(species_id) is not int or type(keep) is not bool:
+        return jsonify({'error': _('Некоректний запит.')}), 400
+    session = get_ct_session()
+    try:
+        species = session.get(Species, species_id)
+        if species is None:
+            return jsonify({'error': _('Вид не знайдено.')}), 404
+        if not keep and species_id in ALWAYS_KEPT_IDS:
+            return jsonify({'error': _('Фото цієї категорії зберігаються завжди.')}), 400
+        if not keep and species.keep_photos and data.get('confirm') is not True:
+            series, photos = count_newly_deletable(session, species_id)
+            return jsonify({'needs_confirm': True, 'message': _(
+                'Фото серій, де визначено лише «%(n)s», видалятимуться щоночі. '
+                'Зараз таких завершених серій: %(s)s, фото: %(p)s. '
+                'Видалене відновити не можна. Продовжити?',
+                n=species.common_name_ua or species.scientific_name, s=series, p=photos)})
+        species.keep_photos = keep
+        session.commit()
+        current_app.logger.info(f'species {species_id}: keep_photos = {keep}')
+        return jsonify({'keep': keep})
+    except Exception as e:
+        session.rollback()
+        current_app.logger.error(f'keep_photos of species {species_id} failed: {e}')
+        return jsonify({'error': _('Не вдалося зберегти.')}), 500
+    finally:
+        close_ct_session()
 
 
 def _proposals_context():
