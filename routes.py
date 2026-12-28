@@ -17,7 +17,7 @@ from . import camera_traps_bp
 from .forms import UploadForm, IdentificationForm
 from .background_tasks import cleanup_old_photos
 from .utils import (process_photo_batch, check_consensus_for_observation,
-                    reopen_observation, calculate_total_effort, get_institution_filter,
+                    reopen_observation, return_for_identification, calculate_total_effort, get_institution_filter,
                     can_view_photo_file, can_access_location, sort_series_photos)
 from .database import get_ct_session, close_ct_session
 from .models import Location, Species, Photo, Observation, Identification, BehaviorType, Biotope, SpeciesYearlyTrend, SpeciesTrendTest, LocationMonthlyActivity, UploadBatch
@@ -34,7 +34,8 @@ from .daily_analytics import fetch_raw_daily_data, calculate_activity_curve, gen
 from .activity_heatmap import fetch_heatmap_data, fetch_date_range
 from .validity import (valid_location_id_subquery, VALID_LOCATION_SQL,
                        MIN_VALID_CAPTURE_YEAR, plausible_years)
-from .consensus import consensus_ctes, tally_votes, accepted_species
+from .consensus import consensus_ctes, tally_votes, accepted_species, voters_to_outvote
+from . import gallery as ct_gallery
 from .service_forecast import forecast_service, INACTIVE_PURPOSE_IDS
 from .service_plan import load_service_plan as load_ct_service_plan
 from . import deployment_photos
@@ -236,11 +237,18 @@ def _split_flag_note(value):
 @login_required
 @role_required('ct_verifier')
 def flag_observation(lang_code, obs_id):
-    """Flag a series for re-review (Idea 6). note is optional."""
+    """Flag a series for re-review (Idea 6). note is optional.
+
+    Answers JSON to a script that asks for it (gallery), otherwise redirects.
+    """
+    wants_json = request.accept_mimetypes.best == 'application/json'
     ct_session = get_ct_session()
     try:
         obs = ct_session.query(Observation).get(obs_id)
-        if not obs:
+        # obs_id is client-supplied: only a series the user may see.
+        if not obs or not _can_access_observation(ct_session, obs):
+            if wants_json:
+                return jsonify({'success': False, 'error': _('Серію не знайдено.')}), 404
             flash(_('Серію не знайдено.'), 'danger')
         else:
             obs.flagged = True
@@ -248,10 +256,15 @@ def flag_observation(lang_code, obs_id):
             author = json.dumps(current_user.username, ensure_ascii=False)
             obs.flag_note = f'{_FLAG_AUTHOR_PREFIX}{author}\n{note}'
             ct_session.commit()
+            if wants_json:
+                return jsonify({'success': True,
+                                'message': _('Серію позначено на повторний розгляд.')})
             flash(_('Серію позначено на повторний розгляд.'), 'success')
     except Exception as e:
         ct_session.rollback()
         current_app.logger.error(f"Error flagging observation {obs_id}: {e}")
+        if wants_json:
+            return jsonify({'success': False, 'error': _('Помилка позначення серії.')}), 500
         flash(_('Помилка позначення серії.'), 'danger')
     finally:
         close_ct_session()
@@ -284,6 +297,38 @@ def unflag_observation(lang_code, obs_id):
     return redirect(request.referrer or url_for('camera_traps.dashboard', lang_code=g.lang_code))
 
 
+@camera_traps_bp.route('/observation/<int:obs_id>/return', methods=['POST'])
+@login_required
+@role_required('admin')
+def return_observation(lang_code, obs_id):
+    """Return a series for identification: it needs more people to close."""
+    ct_session = get_ct_session()
+    try:
+        obs = ct_session.query(Observation).get(obs_id)
+        if not obs:
+            flash(_('Серію не знайдено.'), 'danger')
+        else:
+            note = obs.flag_note
+            needed = return_for_identification(obs, ct_session)
+            if needed is None:
+                flash(_('Фото цієї серії вже видалено, повернути її не можна.'), 'danger')
+            else:
+                ct_session.commit()
+                current_app.logger.info(
+                    f"Observation {obs_id} returned for identification by "
+                    f"{current_user.username}, closes from {needed} voters; flag: {note!r}")
+                flash(_('Серію повернуто на визначення. Вона завершиться, коли її '
+                        'визначать щонайменше %(n)s людей (разом із попередніми).',
+                        n=needed), 'success')
+    except Exception as e:
+        ct_session.rollback()
+        current_app.logger.error(f"Error returning observation {obs_id}: {e}")
+        flash(_('Помилка повернення серії.'), 'danger')
+    finally:
+        close_ct_session()
+    return redirect(url_for('camera_traps.admin_flagged_list', lang_code=g.lang_code))
+
+
 @camera_traps_bp.route('/admin/flagged')
 @login_required
 @role_required('admin')
@@ -297,9 +342,19 @@ def admin_flagged_list(lang_code):
             .order_by(Observation.series_start_time.desc())
             .all()
         )
+        votes = {}
+        for obs_id, user_id, species_id, quantity in ct_session.query(
+                Photo.observation_id, Identification.user_id,
+                Identification.species_id, Identification.quantity,
+        ).join(Identification, Identification.photo_id == Photo.id).filter(
+                Photo.observation_id.in_([o.id for o in flagged])).distinct():
+            votes.setdefault(obs_id, []).append((user_id, species_id, quantity))
+        species = {s.id: s for s in ct_session.query(Species).filter(
+            Species.id.in_({v[1] for vs in votes.values() for v in vs}))}
         items = []
         for obs in flagged:
             author, note = _split_flag_note(obs.flag_note)
+            tally, voters = tally_votes(votes.get(obs.id, []))
             first_photo = (
                 ct_session.query(Photo)
                 .filter(Photo.observation_id == obs.id)
@@ -313,6 +368,11 @@ def admin_flagged_list(lang_code):
                 'flag_note': note,
                 'flag_author': author,
                 'thumb_id': first_photo.id if first_photo else None,
+                # "Fox 2, Badger 1": what people answered, most votes first
+                'answers': [(_gallery_species_name(species.get(sp)), count) for sp, (count, _q)
+                            in sorted(tally.items(), key=lambda kv: -kv[1][0])],
+                'can_return': obs.status in ('completed', 'pending'),
+                'new_voters': voters_to_outvote(tally, voters) - voters,
             })
         return render_template('flagged_list.html', items=items)
     finally:
@@ -1246,7 +1306,7 @@ def institution_verification_stats(lang_code, institution_id):
 #
 # Only series that reached a final decision are used (status 'completed' or
 # 'archived'). The final species of a series comes from the canonical consensus
-# rule shared with analytics and export (see _observation_consensus_species and
+# rule shared with analytics and export (see consensus.py and
 # the ObservationConsensus CTE in daily_analytics.py): the species with the most
 # distinct voters wins, ties broken by the largest reported quantity.
 #
@@ -5799,117 +5859,68 @@ def _gallery_species_name(species, with_scientific=False):
     return f"{common} ({species.scientific_name})"
 
 
-def _observation_consensus_species(ct_session, observation_ids):
-    """Map ``observation_id -> consensus species_id`` for the given series.
+def _gallery_filters():
+    """Filters of the gallery page and its API, read from the query string.
 
-    Uses the canonical consensus rule shared with analytics/export (see the
-    ObservationConsensus CTE in daily_analytics.py): per series the species
-    with the most distinct user votes wins, ties broken by the largest
-    reported quantity. Series with no identifications (or a NULL/"Other"
-    winner) are simply absent from the result.
+    ``see_special``: people who manage an institution also see the service
+    categories (empty, human, vehicle).
     """
-    return {obs: accepted[0]
-            for obs, accepted in _observation_accepted_species(ct_session, observation_ids).items()}
+    is_admin = current_user.is_authenticated and current_user.has_role('admin')
+    institutions = get_accessible_institutions(is_admin)
+    scope, inst_ids = resolve_scope(request.args.get('scope', ''), institutions)
+    condition, params = get_institution_filter(
+        ct_access.allowed_institution_ids(current_user), is_admin,
+        selected_inst_id=inst_ids, table_alias='l')
+
+    def day(name):
+        try:
+            return date.fromisoformat(request.args.get(name, ''))
+        except ValueError:
+            return None
+
+    mode = request.args.get('mode')
+    return {
+        'institutions': institutions,
+        'scope': scope,
+        'query': {
+            'mode': mode if mode in ct_gallery.MODES else 'favorites',
+            'inst_condition': condition, 'inst_params': params,
+            'date_from': day('date_from'), 'date_to': day('date_to'),
+            'see_special': (current_user.is_authenticated
+                            and ct_access.manages_any(current_user)),
+        },
+    }
 
 
-def _observation_accepted_species(ct_session, observation_ids):
-    """Map ``observation_id -> [accepted species_id, ...]``, primary first.
-
-    The primary is the species _observation_consensus_species always returned;
-    the others are species named by more than half of the series' verifiers
-    (several species per series since 2026-10, see consensus.py).
-    """
-    observation_ids = [oid for oid in set(observation_ids) if oid is not None]
-    if not observation_ids:
-        return {}
-
-    voters = dict(ct_session.query(
-        Photo.observation_id, func.count(distinct(Identification.user_id))
-    ).join(Identification, Identification.photo_id == Photo.id)
-     .filter(Photo.observation_id.in_(observation_ids))
-     .group_by(Photo.observation_id).all())
-    primary = _observation_primary_species(ct_session, observation_ids)
-    accepted = {obs: [sp] for obs, (sp, _tally) in primary.items()}
-    for obs, (sp, tally) in primary.items():
-        for other, (count, _q) in tally.items():
-            if other is not None and other != sp and count * 2 > voters.get(obs, 0):
-                accepted[obs].append(other)
-    return accepted
-
-
-def _observation_primary_species(ct_session, observation_ids):
-    """``observation_id -> (primary species_id, {species: (votes, max_qty)})``."""
-    rows = ct_session.query(
-        Photo.observation_id,
-        Identification.species_id,
-        func.count(distinct(Identification.user_id)).label('vote_count'),
-        func.max(Identification.quantity).label('max_quantity'),
-    ).join(Identification, Identification.photo_id == Photo.id)\
-     .filter(Photo.observation_id.in_(observation_ids))\
-     .group_by(Photo.observation_id, Identification.species_id).all()
-
-    # observation_id -> (vote_count, max_quantity, species_id); keep the best.
-    best = {}
-    tallies = {}
-    for obs_id, species_id, vote_count, max_quantity in rows:
-        tallies.setdefault(obs_id, {})[species_id] = (vote_count, max_quantity or 0)
-        if species_id is None:
-            continue
-        candidate = (vote_count, max_quantity or 0, species_id)
-        current = best.get(obs_id)
-        if current is None or candidate[:2] > current[:2]:
-            best[obs_id] = candidate
-    return {obs_id: (val[2], tallies[obs_id]) for obs_id, val in best.items()}
+def _gallery_species_options(ct_session, query):
+    """[{id, text}] for the species select: only species that have series."""
+    counts = ct_gallery.species_counts(ct_session, **query)
+    rows = (ct_session.query(Species).filter(Species.id.in_(list(counts)))
+            .order_by(Species.common_name_ua).all()) if counts else []
+    return [{'id': 0, 'text': _('-- Всі види --')}] + [
+        {'id': s.id, 'text': f'{_gallery_species_name(s, with_scientific=True)} · {counts[s.id]}'}
+        for s in rows]
 
 
 @camera_traps_bp.route('/gallery')
 def gallery(lang_code):
-    """Gallery of classified photos with access-rights filtering.
-
-    The species filter is keyed by the per-series (observation) consensus —
-    the same rule analytics/export use — so a favourite photo is always
-    listed under the authoritative species of its series, never under a
-    single dissenting identification.
-    """
+    """Photo gallery: favourite photos, or every closed series that still has
+    its photos. Series are listed under their consensus species (gallery.py)."""
     ct_session = get_ct_session()
     try:
-        # Determine user permissions
-        user_inst_ids = ct_access.allowed_institution_ids(current_user)
-        is_admin = current_user.is_authenticated and current_user.has_role('admin')
-
-        # Build SQL filter (locations table uses alias 'locations')
-        inst_condition, inst_params = get_institution_filter(user_inst_ids, is_admin, table_alias='locations')
-
-        can_manage_favorites = current_user.is_authenticated and ct_access.manages_any(current_user)
-
-        # Observations that own at least one accessible favourite photo.
-        obs_rows = ct_session.query(Photo.observation_id)\
-            .join(Observation, Photo.observation_id == Observation.id)\
-            .join(Location, Observation.location_id == Location.id)\
-            .filter(
-                Photo.is_favorite == True,
-                Photo.status.in_(['completed', 'pending', 'archived']),
-                text(inst_condition)
-            ).params(**inst_params).distinct().all()
-
-        consensus = _observation_accepted_species(ct_session, [r[0] for r in obs_rows])
-        species_ids = {sid for accepted in consensus.values() for sid in accepted
-                       if sid is not None}
-        if not can_manage_favorites:
-            # Hide special categories (Empty, Human, Vehicle, …) from regular users.
-            species_ids = {sid for sid in species_ids if sid > 0}
-
-        species_objects = ct_session.query(Species)\
-            .filter(Species.id.in_(species_ids))\
-            .order_by(Species.common_name_ua).all() if species_ids else []
-
-        species_list = [{'id': 0, 'text': _('-- Всі види --')}]
-        for s in species_objects:
-            species_list.append({'id': s.id, 'text': _gallery_species_name(s, with_scientific=True)})
-
-        return render_template('gallery.html',
-                             available_species=species_list,
-                             can_manage_favorites=can_manage_favorites)
+        filters = _gallery_filters()
+        query = filters['query']
+        return render_template(
+            'gallery.html',
+            available_species=_gallery_species_options(ct_session, query),
+            selected_species=request.args.get('species_id', 0, type=int),
+            mode=query['mode'],
+            date_from=query['date_from'], date_to=query['date_to'],
+            institutions=filters['institutions'],
+            ecoregions=build_ecoregions(filters['institutions'], g.lang_code),
+            selected_scope=filters['scope'],
+            can_flag=current_user.is_authenticated and current_user.has_role('ct_verifier'),
+            can_manage_favorites=query['see_special'])
 
     except Exception as e:
         current_app.logger.error(f"Error loading gallery: {e}")
@@ -5918,114 +5929,82 @@ def gallery(lang_code):
     finally:
         close_ct_session()
 
+
+@camera_traps_bp.route('/api/gallery/species')
+def get_gallery_species(lang_code):
+    """Species options for the current mode, scope and dates."""
+    ct_session = get_ct_session()
+    try:
+        return jsonify({'species': _gallery_species_options(
+            ct_session, _gallery_filters()['query'])})
+    except Exception as e:
+        current_app.logger.error(f"Error getting gallery species: {e}")
+        return jsonify({'error': 'Server error'}), 500
+    finally:
+        close_ct_session()
+
+
 @camera_traps_bp.route('/api/gallery/photos')
 def get_gallery_photos(lang_code):
-    """API for fetching gallery photos respecting access rights.
+    """A page of gallery series with their photos, newest first.
 
-    Photos are both filtered and labelled by the per-series (observation)
-    consensus species, so selecting a species returns exactly the favourite
-    photos whose series resolved to that species — not every photo that
-    happens to carry one identification of it.
+    Query: species_id (0 = all), mode, scope, date_from, date_to, offset, limit.
     """
     ct_session = get_ct_session()
     try:
         species_id = request.args.get('species_id', type=int)
         if species_id is None:
             return jsonify({'error': 'Species ID is required'}), 400
+        query = _gallery_filters()['query']
+        see_special = query['see_special']
+        offset = max(request.args.get('offset', 0, type=int), 0)
+        limit = min(max(request.args.get('limit', ct_gallery.PAGE_SIZE, type=int), 1),
+                    ct_gallery.MAX_PAGE_SIZE)
+        page, total = ct_gallery.series_page(
+            ct_session, species_id=species_id, offset=offset, limit=limit, **query)
+        if not page:
+            return jsonify({'message': _('За цими умовами фото немає.')}), 404
 
-        # Access rights
-        user_inst_ids = ct_access.allowed_institution_ids(current_user)
-        is_admin = current_user.is_authenticated and current_user.has_role('admin')
-        inst_condition, inst_params = get_institution_filter(user_inst_ids, is_admin, table_alias='locations')
-        can_manage_favorites = current_user.is_authenticated and ct_access.manages_any(current_user)
+        ids = [obs_id for obs_id, _species in page]
+        observations = {o.id: o for o in ct_session.query(Observation)
+                        .filter(Observation.id.in_(ids))}
+        species = {s.id: s for s in ct_session.query(Species).filter(
+            Species.id.in_({sp for _obs, named in page for sp in named}))}
+        photos = ct_gallery.series_photos(ct_session, query['mode'], ids)
 
-        # All accessible favourite photos; species filtering is applied below
-        # against the series consensus, not any single identification.
-        photos = ct_session.query(Photo)\
-            .join(Observation, Photo.observation_id == Observation.id)\
-            .join(Location, Observation.location_id == Location.id)\
-            .filter(
-                Photo.is_favorite == True,
-                Photo.status.in_(['completed', 'pending', 'archived']),
-                text(inst_condition)
-            ).params(**inst_params)\
-            .order_by(Photo.captured_at.desc()).all()
+        # Attribution shown only to managers: earliest identification author.
+        authors = {}
+        if see_special:
+            first = ct_gallery.first_identifiers(ct_session, ids)
+            names = {u.id: u.username for u in
+                     User.query.filter(User.id.in_(set(first.values())))} if first else {}
+            authors = {obs_id: names.get(uid) for obs_id, uid in first.items()}
+        can_flag = current_user.is_authenticated and current_user.has_role('ct_verifier')
 
-        consensus = _observation_accepted_species(
-            ct_session, {p.observation_id for p in photos})
-
-        # Resolve the consensus species objects we will actually display.
-        needed_ids = {sid for accepted in consensus.values() for sid in accepted
-                      if sid is not None}
-        species_by_id = {
-            s.id: s for s in ct_session.query(Species)
-            .filter(Species.id.in_(needed_ids)).all()
-        } if needed_ids else {}
-
-        selected = []
-        for photo in photos:
-            accepted = consensus.get(photo.observation_id) or []
-            # species_id == 0 means "all species": the photo is shown once,
-            # under the series' primary species. A specific species matches
-            # any accepted species of the series (a fox+badger series is
-            # found under both).
-            if species_id == 0:
-                cons_id = accepted[0] if accepted else None
-            else:
-                cons_id = species_id if species_id in accepted else None
-            if cons_id is None or cons_id not in species_by_id:
-                continue  # series has no resolvable consensus species
-            # Hide special categories (id < 0) from regular users.
-            if not can_manage_favorites and cons_id <= 0:
-                continue
-            selected.append((photo, species_by_id[cons_id]))
-
-        if not selected:
-            return jsonify({'message': _('Для вибраного виду немає фото у вибраному.')}), 404
-
-        photos_data = []
-        # One lookup per location, not per photo: a gallery page is dozens of
-        # photos from a handful of locations.
-        rights_cache = {}
-        def cached_rights(location_id):
-            if location_id not in rights_cache:
-                rights_cache[location_id] = photo_rights_holder(
-                    ct_session, location_id)
-            return rights_cache[location_id]
-
-        for photo, species in selected:
-            # Attribution shown only to managers: earliest identification author.
-            added_by_username = None
-            if can_manage_favorites:
-                first_identification = ct_session.query(Identification)\
-                    .filter(Identification.photo_id == photo.id)\
-                    .order_by(Identification.created_at)\
-                    .first()
-                if first_identification:
-                    user = User.query.get(first_identification.user_id)
-                    if user:
-                        added_by_username = user.username
-
-            photo_data = {
-                'id': photo.id,
-                'thumbnail_url': photo_thumb_url(photo.id, _external=True),
-                'raw_url': photo_raw_url(photo.id, _external=True),
-                'captured_at': photo.captured_at.strftime('%d.%m.%Y %H:%M:%S'),
-                'location_name': photo.observation.location.name,
-                'rights_holder': cached_rights(photo.observation.location_id),
-                'species_name': _gallery_species_name(species),
-                'observation_id': photo.observation_id,
-                'sequence_number': photo.sequence_number
+        rights = {}
+        series = []
+        for obs_id, named in page:
+            obs = observations[obs_id]
+            if obs.location_id not in rights:
+                rights[obs.location_id] = photo_rights_holder(ct_session, obs.location_id)
+            item = {
+                'observation_id': obs_id,
+                'location_name': obs.location.name,
+                'rights_holder': rights[obs.location_id],
+                'species_name': ', '.join(_gallery_species_name(species.get(sp)) for sp in named),
+                'photos': [{
+                    'id': p.id,
+                    'raw_url': photo_raw_url(p.id, _external=True),
+                    'captured_at': p.captured_at.strftime('%d.%m.%Y %H:%M:%S'),
+                    'is_favorite': bool(p.is_favorite),
+                } for p in photos.get(obs_id, [])],
             }
-            if added_by_username:
-                photo_data['added_by'] = added_by_username
-            photos_data.append(photo_data)
-
-        return jsonify({
-            'photos': photos_data,
-            'total_count': len(photos_data),
-            'can_manage_favorites': can_manage_favorites
-        })
+            if authors.get(obs_id):
+                item['added_by'] = authors[obs_id]
+            if can_flag:
+                item['flagged'] = bool(obs.flagged)
+            series.append(item)
+        return jsonify({'series': series, 'total_series': total, 'offset': offset})
 
     except Exception as e:
         current_app.logger.error(f"Error getting gallery photos: {e}")

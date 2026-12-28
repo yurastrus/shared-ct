@@ -1515,6 +1515,16 @@ body.dark-theme .select2-container--default .select2-selection--multiple {
 .favorite-badge { background-color: #ffc107; color: #000; padding: 3px 8px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; }
 .no-photos-message { text-align: center; padding: 50px; font-size: 1.2rem; color: var(--text-secondary); }
 
+/* Gallery: favourites / all series switch, series navigation, flag */
+.gallery-mode { display: inline-flex; align-self: flex-start; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; }
+.gallery-mode label { margin: 0; cursor: pointer; }
+.gallery-mode input { position: absolute; opacity: 0; pointer-events: none; }
+.gallery-mode span { display: block; padding: 7px 14px; color: var(--text-primary); background: var(--input-bg); font-weight: 600; font-size: 0.9rem; white-space: nowrap; }
+.gallery-mode input:checked + span { background: var(--color-primary); color: #fff; }
+.gallery-mode input:focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: -4px; }
+.gallery-series-nav { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+.gallery-series-nav #series-position { color: var(--text-primary); font-size: 0.9rem; text-align: center; }
+
 /* Theme toggle widget */
 .theme-toggle {
     display: flex;
@@ -2441,6 +2451,7 @@ body.dark-theme .message-container.error {
     .right-column             { display: contents; }
 
     .photo-viewer             { order: 1; }  /* фото — перше, під фільтрами */
+    .gallery-layout .photo-sidebar { order: 2; }
     .action-buttons-container { order: 2; }  /* надіслати / пропустити — під фото */
     .quantity-panel           { order: 3; }  /* кількість особин + у вибране */
     .species-entries          { order: 3; }  /* уже додані види (після кількості в DOM) */
@@ -2620,6 +2631,7 @@ body.dark-theme .message-container.error {
     margin-top: auto;
 }
 .flagged-card__actions form { margin: 0; }
+.flagged-return__btn { font-size: 1.25rem; line-height: 1; min-width: 2.4rem; }
 @media (max-width: 600px) {
     .flagged-grid { grid-template-columns: 1fr; }
 }

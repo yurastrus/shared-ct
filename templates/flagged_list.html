@@ -37,6 +37,10 @@
                     {{ _('Автор невідомий') }}
                     {% endif %}
                 </p>
+                <p class="flagged-note">
+                    {{ _('Відповіді:') }}
+                    {% for name, count in it.answers %}<strong>{{ name }}</strong> ({{ count }}){% if not loop.last %}, {% endif %}{% else %}{{ _('немає') }}{% endfor %}
+                </p>
                 {% if it.flag_note %}
                 <p class="flagged-note">{{ it.flag_note }}</p>
                 {% else %}
@@ -45,6 +49,18 @@
                 <div class="flagged-card__actions">
                     <a href="{{ url_for('camera_traps.identify', lang_code=g.lang_code, start_obs_id=it.id) }}"
                        class="btn btn-sm btn-primary">{{ _('Визначити') }}</a>
+                    {% if it.can_return %}
+                    <form method="post" class="flagged-return"
+                          action="{{ url_for('camera_traps.return_observation', lang_code=g.lang_code, obs_id=it.id) }}"
+                          data-confirm="{{ _('Повернути серію на визначення? Попередні відповіді лишаються. Серія завершиться, коли її визначать ще щонайменше стільки нових людей:') }} {{ it.new_voters }}.">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                        <button type="submit" class="btn btn-sm btn-warning flagged-return__btn"
+                                title="{{ _('Повернути на визначення') }}"
+                                aria-label="{{ _('Повернути на визначення') }}">&#8635;</button>
+                    </form>
+                    {% else %}
+                    <span class="flagged-note flagged-note--empty">{{ _('Фото вже видалено, повернути не можна') }}</span>
+                    {% endif %}
                     <form method="post"
                           action="{{ url_for('camera_traps.unflag_observation', lang_code=g.lang_code, obs_id=it.id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
@@ -59,4 +75,11 @@
 
 </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.flagged-return').forEach(form =>
+    form.addEventListener('submit', e => { if (!confirm(form.dataset.confirm)) e.preventDefault(); }));
+</script>
 {% endblock %}

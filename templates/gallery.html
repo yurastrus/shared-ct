@@ -1,6 +1,6 @@
 {% extends "ct_base.html" %}
 
-{% block title %}{{ _('Галерея вибраних фото') }}{% endblock %}
+{% block title %}{{ _('Галерея фото') }}{% endblock %}
 
 {% block ct_head_extra %}
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
@@ -9,27 +9,58 @@
 {% block ct_content %}
 <div class="container mt-4">
     <div class="page-header">
-        <h1>{{ _('Галерея вибраних фото') }}</h1>
-        <p class="text-muted">
-            {{ _('Тут відображаться фото, які ідентифікатори додали у вибране.') }}
-        </p>
+        <h1>{{ _('Галерея фото') }}</h1>
+        <p class="text-muted" id="mode-hint"></p>
     </div>
 
     <!-- Filter panel -->
     <div class="filters-panel">
+        <div class="filter-group">
+            <label>{{ _('Показувати:') }}</label>
+            <div class="gallery-mode" role="radiogroup">
+                <label><input type="radio" name="mode" value="favorites" {% if mode == 'favorites' %}checked{% endif %}><span>★ {{ _('Вибрані фото') }}</span></label>
+                <label><input type="radio" name="mode" value="all" {% if mode == 'all' %}checked{% endif %}><span>{{ _('Усі серії') }}</span></label>
+            </div>
+        </div>
         <div class="filter-group filter-group-select">
             <label for="species-select">{{ _('Виберіть вид:') }}</label>
             <select id="species-select" class="form-control">
-                <option></option>
                 {% for species in available_species %}
-                    <option value="{{ species.id }}"{% if species.id == 0 %} selected{% endif %}>{{ species.text }}</option>
+                    <option value="{{ species.id }}"{% if species.id == selected_species %} selected{% endif %}>{{ species.text }}</option>
                 {% endfor %}
             </select>
         </div>
-        <div class="filter-group filter-group-button">
-            <button id="load-photos-btn" class="btn btn-primary" disabled>{{ _('Показати фото') }}</button>
+        {% if institutions %}
+        <div class="filter-group filter-group-select">
+            <label for="scope-select">{{ _('Установа / Екорегіон:') }}</label>
+            <select id="scope-select" class="form-control">
+                <option value="global:" {% if selected_scope == 'global:' %}selected{% endif %}>{{ _('Всі дані') }}</option>
+                <optgroup label="{{ _('Установи') }}">
+                    {% for inst in institutions %}
+                    <option value="institution:{{ inst.id }}" {% if selected_scope == 'institution:' ~ inst.id %}selected{% endif %}>
+                        {{ inst.name_uk if g.lang_code != 'en' else (inst.name_en or inst.name_uk) }}
+                    </option>
+                    {% endfor %}
+                </optgroup>
+                {% if ecoregions %}
+                <optgroup label="{{ _('Екорегіони') }}">
+                    {% for eco_key, eco_name in ecoregions.items() %}
+                    <option value="ecoregion:{{ eco_key }}" {% if selected_scope == 'ecoregion:' ~ eco_key %}selected{% endif %}>{{ eco_name }}</option>
+                    {% endfor %}
+                </optgroup>
+                {% endif %}
+            </select>
         </div>
-        
+        {% endif %}
+        <div class="filter-group">
+            <label for="date-from">{{ _('Початкова дата:') }}</label>
+            <input type="date" id="date-from" class="form-control" value="{{ date_from or '' }}">
+        </div>
+        <div class="filter-group">
+            <label for="date-to">{{ _('Кінцева дата:') }}</label>
+            <input type="date" id="date-to" class="form-control" value="{{ date_to or '' }}">
+        </div>
+
         <!-- Theme toggle -->
         <div class="theme-toggle">
             <div class="theme-toggle-option active" data-theme="light">
@@ -41,38 +72,43 @@
         </div>
     </div>
 
-    <!-- Gallery container -->
-    <div id="gallery-content">
-        <div class="no-photos-message">
-            {{ _('Будь ласка, виберіть вид та натисніть "Показати фото" для перегляду галереї.') }}
-        </div>
-    </div>
+    <!-- Messages: loading, nothing found, error -->
+    <div id="gallery-content"></div>
 
     <!-- Main gallery (hidden until loaded) -->
     <div id="gallery-wrapper" style="display: none;">
         <div class="gallery-layout">
             <!-- Left column: photo viewer -->
             <div class="photo-viewer">
-                <button type="button" id="prev-btn" class="nav-arrow">&lt;</button>
+                <button type="button" id="prev-btn" class="nav-arrow" aria-label="{{ _('Попереднє фото') }}">&lt;</button>
                 <img id="photo-display" src="" alt="{{ _('Фото з галереї') }}">
-                <button type="button" id="next-btn" class="nav-arrow">&gt;</button>
-                
+                <button type="button" id="next-btn" class="nav-arrow" aria-label="{{ _('Наступне фото') }}">&gt;</button>
+
                 <div id="photo-info" class="photo-info"></div>
                 <div id="photo-copyright" class="photo-copyright"></div>
             </div>
 
             <!-- Right column: info and controls -->
             <div class="photo-sidebar">
-                {% if can_manage_favorites %}
-                <!-- Moderator controls -->
                 <div class="photo-controls">
-                    <h4>{{ _('Управління') }}</h4>
-                    <button id="remove-favorite-btn" class="btn btn-danger btn-sm" disabled>
-                        {{ _('Прибрати з вибраного') }}
-                    </button>
-                    <p class="mt-2 text-muted small">{{ _('Тільки для модераторів та адмінів') }}</p>
+                    <div class="gallery-series-nav">
+                        <button type="button" id="prev-series-btn" class="btn btn-secondary btn-sm" aria-label="{{ _('Попередня серія') }}" title="{{ _('Попередня серія') }} (↑)">&laquo;</button>
+                        <span id="series-position"></span>
+                        <button type="button" id="next-series-btn" class="btn btn-secondary btn-sm" aria-label="{{ _('Наступна серія') }}" title="{{ _('Наступна серія') }} (↓)">&raquo;</button>
+                    </div>
+                    {% if can_flag %}
+                    <button type="button" id="gallery-flag-btn" class="btn btn-warning btn-sm"></button>
+                    <p class="mt-2 text-muted small">{{ _('Якщо вид визначено неправильно, позначте серію й напишіть, що не так. Її перегляне адміністратор.') }}</p>
+                    {% endif %}
+                    {% if can_manage_favorites %}
+                    <div id="favorite-controls">
+                        <button type="button" id="remove-favorite-btn" class="btn btn-danger btn-sm">
+                            {{ _('Прибрати з вибраного') }}
+                        </button>
+                        <p class="mt-2 text-muted small">{{ _('Тільки для модераторів та адмінів') }}</p>
+                    </div>
+                    {% endif %}
                 </div>
-                {% endif %}
 
                 <!-- Photo details -->
                 <div class="photo-details">
@@ -123,230 +159,247 @@ $(document).ready(function() {
     initializeTheme();
 
     // === GALLERY MAIN LOGIC ===
+    const PAGE = 24;             // series per request
     const speciesSelect = $('#species-select');
-    const loadPhotosBtn = $('#load-photos-btn');
     const galleryContent = $('#gallery-content');
     const galleryWrapper = $('#gallery-wrapper');
     const photoDisplay = $('#photo-display');
-    const photoInfo = $('#photo-info');
-    const photoCopyright = $('#photo-copyright');
-    const photoDetailsContent = $('#photo-details-content');
-    const prevBtn = $('#prev-btn');
-    const nextBtn = $('#next-btn');
-    const removeFavoriteBtn = $('#remove-favorite-btn');
+    const flagBtn = $("#gallery-flag-btn");
+    const csrfToken = $('meta[name=csrf-token]').attr('content');
+    const HINTS = {
+        favorites: {{ _('Фото, які верифікатори додали у вибране.')|tojson }},
+        all: {{ _('Завершені серії, фото яких ще зберігаються на сервері.')|tojson }},
+    };
 
-    let currentPhotos = [];
-    let currentPhotoIndex = 0;
-    const canManageFavorites = {{ 'true' if can_manage_favorites else 'false' }};
+    let series = [];             // loaded so far, in order
+    let total = 0;               // series matching the filters
+    let seriesIndex = 0;
+    let photoIndex = 0;
+    let request = 0;             // answers to an older set of filters are dropped
+    let loadingMore = null;
 
-    // Select2 initialisation.
-    speciesSelect.select2({
-        placeholder: '{{ _("-- Пошук та вибір виду --") }}',
-        allowClear: true,
-        width: '100%'
-    });
+    // Location and user names are typed by people: never put them in as HTML.
+    const esc = value => $('<i>').text(value == null ? '' : value).html();
 
-    // Activate the button when a species is selected.
-    speciesSelect.on('change', function() {
-        loadPhotosBtn.prop('disabled', !$(this).val());
-    });
+    speciesSelect.select2({ width: '100%' });
+    $('#scope-select').select2({ width: '100%' });
 
-    // Load photos.
-    loadPhotosBtn.on('click', function() {
-        const speciesId = speciesSelect.val();
-        if (!speciesId) {
-            alert('{{ _("Будь ласка, виберіть вид.") }}');
-            return;
-        }
+    function mode() { return $('input[name=mode]:checked').val(); }
 
-        loadGalleryPhotos(speciesId);
-    });
+    function filterParams() {
+        const params = new URLSearchParams({ mode: mode() });
+        const scope = $('#scope-select').val();
+        if (scope && scope !== 'global:') params.set('scope', scope);
+        if ($('#date-from').val()) params.set('date_from', $('#date-from').val());
+        if ($('#date-to').val()) params.set('date_to', $('#date-to').val());
+        return params;
+    }
 
-    // Open straight on "-- Всі види --": the select is pre-selected server-side,
-    // so just sync the button state and load without waiting for a click.
-    loadPhotosBtn.prop('disabled', !speciesSelect.val());
-    if (speciesSelect.val()) {
-        loadGalleryPhotos(speciesSelect.val());
+    function fetchJson(url, options) {
+        return fetch(url, options).then(r => r.json().then(
+            body => r.ok ? body : Promise.reject(body)));
+    }
+
+    // Mode, scope or dates changed: the species list follows, then the photos.
+    function applyFilters() {
+        const mine = ++request;
+        showMessage({{ _('Завантаження фото...')|tojson }});
+        fetchJson(`{{ url_for('camera_traps.get_gallery_species', lang_code=g.lang_code) }}?${filterParams()}`)
+            .then(data => {
+                if (mine !== request) return;
+                const wanted = speciesSelect.val();
+                speciesSelect.empty();
+                data.species.forEach(s => speciesSelect.append(new Option(s.text, s.id)));
+                speciesSelect.val(data.species.some(s => String(s.id) === wanted) ? wanted : '0')
+                             .trigger('change.select2');
+                loadGalleryPhotos(speciesSelect.val());
+            })
+            .catch(error => { if (mine === request) showError(error); });
+    }
+
+    function photosUrl(speciesId, offset) {
+        const params = filterParams();
+        params.set('species_id', speciesId);
+        params.set('offset', offset);
+        params.set('limit', PAGE);
+        return `{{ url_for('camera_traps.get_gallery_photos', lang_code=g.lang_code) }}?${params}`;
     }
 
     function loadGalleryPhotos(speciesId) {
-        galleryContent.html('<div class="text-center"><div class="spinner-border"></div><p class="mt-2">{{ _("Завантаження фото...") }}</p></div>');
-
-        fetch(`{{ url_for('camera_traps.get_gallery_photos', lang_code=g.lang_code) }}?species_id=${speciesId}`)
-            .then(response => {
-                if (!response.ok) {
-                    return response.json().then(err => Promise.reject(err));
-                }
-                return response.json();
-            })
+        const mine = ++request;
+        loadingMore = null;
+        $('#mode-hint').text(HINTS[mode()]);
+        // The address keeps the filters: it can be reloaded or sent to a colleague.
+        const params = filterParams();
+        if (speciesId !== '0') params.set('species_id', speciesId);
+        history.replaceState(null, '', `${location.pathname}?${params}`);
+        showMessage({{ _('Завантаження фото...')|tojson }});
+        fetchJson(photosUrl(speciesId, 0))
             .then(data => {
-                currentPhotos = data.photos;
-                currentPhotoIndex = 0;
-                
-                if (currentPhotos.length === 0) {
-                    showNoPhotos();
-                } else {
-                    showGallery();
-                }
+                if (mine !== request) return;
+                series = data.series;
+                total = data.total_series;
+                seriesIndex = 0;
+                photoIndex = 0;
+                galleryContent.hide();
+                galleryWrapper.show();
+                displayCurrentPhoto();
             })
-            .catch(error => {
-                console.error('Error loading photos:', error);
-                galleryContent.html(`<div class="no-photos-message">${error.message || '{{ _("Помилка завантаження фото.") }}'}</div>`);
-            });
+            .catch(error => { if (mine === request) showError(error); });
     }
 
-    function showNoPhotos() {
-        galleryContent.html('<div class="no-photos-message">{{ _("Для вибраного виду немає фото у вибраному.") }}</div>');
+    function loadMore() {
+        if (loadingMore || series.length >= total) return loadingMore || Promise.resolve();
+        const mine = request;
+        loadingMore = fetchJson(photosUrl(speciesSelect.val(), series.length))
+            .then(data => {
+                if (mine !== request) return;
+                const known = new Set(series.map(s => s.observation_id));
+                series = series.concat(data.series.filter(s => !known.has(s.observation_id)));
+                total = data.total_series;
+            })
+            .catch(() => { if (mine === request) total = series.length; })
+            .finally(() => { if (mine === request) loadingMore = null; });
+        return loadingMore;
+    }
+
+    function showMessage(message) {
         galleryWrapper.hide();
+        galleryContent.html($('<div class="no-photos-message">').text(message)).show();
     }
 
-    function showGallery() {
-        galleryContent.hide();
-        galleryWrapper.show();
-        displayCurrentPhoto();
+    function showError(error) {
+        console.error('Gallery:', error);
+        showMessage((error && error.message && !(error instanceof Error) && error.message)
+                    || {{ _('Помилка завантаження фото.')|tojson }});
     }
 
     function displayCurrentPhoto() {
-        if (!currentPhotos || currentPhotos.length === 0) return;
-
-        const photo = currentPhotos[currentPhotoIndex];
-        const photoCount = currentPhotos.length;
-
-        // Update the image.
+        const current = series[seriesIndex];
+        const photo = current.photos[photoIndex];
         photoDisplay.attr('src', photo.raw_url);
-        
-        // Update the info below the photo.
-        photoInfo.html(`
-            <strong>{{ _('Локація:') }}</strong> ${photo.location_name} | 
-            <strong>{{ _('Час:') }}</strong> ${photo.captured_at} | 
-            <strong>{{ _('Фото') }}</strong> ${currentPhotoIndex + 1} / ${photoCount}
+
+        $('#photo-info').html(`
+            <strong>{{ _('Локація:') }}</strong> ${esc(current.location_name)} |
+            <strong>{{ _('Час:') }}</strong> ${photo.captured_at} |
+            <strong>{{ _('Фото') }}</strong> ${photoIndex + 1} / ${current.photos.length}
         `);
+        $('#series-position').text(`{{ _('Серія') }} ${seriesIndex + 1} / ${total}`);
 
         // Copyright notice: the photo belongs to the institution that runs the
         // camera, so the owner is named under every frame.
-        const rightsHolder = photo.rights_holder;
-        photoCopyright.text(rightsHolder
-            ? '{{ _("© Фото належать") }} ' + rightsHolder + '. {{ _("Копіювання і поширення заборонене.") }}'
+        $('#photo-copyright').text(current.rights_holder
+            ? '{{ _("© Фото належать") }} ' + current.rights_holder + '. {{ _("Копіювання і поширення заборонене.") }}'
             : '{{ _("© Фото належать установі, яка веде спостереження. Копіювання і поширення заборонене.") }}');
 
-        // Update detailed info.
-        photoDetailsContent.html(`
-            <div class="detail-row">
-                <span class="detail-label">{{ _('Вид:') }}</span>
-                <span class="detail-value">${photo.species_name}</span>
-            </div>
-            <div class="detail-row">
-                <span class="detail-label">{{ _('Локація:') }}</span>
-                <span class="detail-value">${photo.location_name}</span>
-            </div>
-            <div class="detail-row">
-                <span class="detail-label">{{ _('Дата зйомки:') }}</span>
-                <span class="detail-value">${photo.captured_at}</span>
-            </div>
-            ${photo.added_by ? `
-            <div class="detail-row">
-                <span class="detail-label">{{ _('Додано у вибране:') }}</span>
-                <span class="detail-value">${photo.added_by}</span>
-            </div>
-            ` : ''}
-            <div class="detail-row">
-                <span class="detail-label">{{ _('Статус:') }}</span>
-                <span class="detail-value">
-                    <span class="favorite-badge">★ {{ _('У вибраному') }}</span>
-                </span>
-            </div>
-            ${photo.sequence_number ? `
-            <div class="detail-row">
-                <span class="detail-label">{{ _('№ в серії:') }}</span>
-                <span class="detail-value">${photo.sequence_number}</span>
-            </div>
-            ` : ''}
-        `);
+        const row = (label, value) => `<div class="detail-row"><span class="detail-label">${label}</span>
+            <span class="detail-value">${value}</span></div>`;
+        $('#photo-details-content').html(
+            row('{{ _('Вид:') }}', esc(current.species_name)) +
+            row('{{ _('Локація:') }}', esc(current.location_name)) +
+            row('{{ _('Дата зйомки:') }}', photo.captured_at) +
+            (current.added_by ? row('{{ _('Перше визначення:') }}', esc(current.added_by)) : '') +
+            (photo.is_favorite ? row('{{ _('Статус:') }}',
+                '<span class="favorite-badge">★ {{ _('У вибраному') }}</span>') : ''));
 
-        // Navigation control.
-        prevBtn.toggle(currentPhotoIndex > 0);
-        nextBtn.toggle(currentPhotoIndex < photoCount - 1);
+        $('#prev-btn').toggle(photoIndex > 0 || seriesIndex > 0);
+        $('#next-btn').toggle(photoIndex < current.photos.length - 1 || seriesIndex < total - 1);
+        $('#prev-series-btn').prop('disabled', seriesIndex === 0);
+        $('#next-series-btn').prop('disabled', seriesIndex >= total - 1);
+        $('#favorite-controls').toggle(photo.is_favorite);
+        flagBtn.prop('disabled', !!current.flagged)
+               .text(current.flagged ? '🚩 {{ _('Уже позначено') }}' : '🚩 {{ _('Позначити серію') }}');
 
-        // Delete button control (moderators only).
-        if (canManageFavorites) {
-            removeFavoriteBtn.prop('disabled', false).data('photo-id', photo.id);
-        }
+        // Next frames in the browser cache; next page before the last series.
+        const ahead = current.photos[photoIndex + 1] || (series[seriesIndex + 1] || {photos: []}).photos[0];
+        if (ahead) new Image().src = ahead.raw_url;
+        if (seriesIndex >= series.length - 5) loadMore();
     }
 
-    // Navigation.
-    nextBtn.on('click', function() {
-        if (currentPhotoIndex < currentPhotos.length - 1) {
-            currentPhotoIndex++;
-            displayCurrentPhoto();
-        }
-    });
-
-    prevBtn.on('click', function() {
-        if (currentPhotoIndex > 0) {
-            currentPhotoIndex--;
-            displayCurrentPhoto();
-        }
-    });
-
-    // Keyboard navigation.
-    $(document).on('keydown', function(e) {
-        if (galleryWrapper.is(':visible')) {
-            if (e.key === 'ArrowRight') nextBtn.click();
-            if (e.key === 'ArrowLeft') prevBtn.click();
-        }
-    });
-
-    // Remove from selected (moderators only).
-    if (canManageFavorites) {
-        removeFavoriteBtn.on('click', function() {
-            const photoId = $(this).data('photo-id');
-            if (!photoId) return;
-
-            if (!confirm('{{ _("Ви впевнені, що хочете прибрати це фото з вибраного?") }}')) {
-                return;
-            }
-
-                            fetch('{{ url_for("camera_traps.remove_from_favorites", lang_code=g.lang_code) }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': $('meta[name=csrf-token]').attr('content')
-                },
-                body: JSON.stringify({
-                    photo_id: photoId
-                })
-            })
-            .then(response => {
-                if (!response.ok) {
-                    return response.json().then(err => Promise.reject(err));
-                }
-                return response.json();
-            })
-            .then(data => {
-                // Remove the photo from the current list.
-                currentPhotos.splice(currentPhotoIndex, 1);
-                
-                if (currentPhotos.length === 0) {
-                    showNoPhotos();
-                    return;
-                }
-                
-                // Adjust the index if needed.
-                if (currentPhotoIndex >= currentPhotos.length) {
-                    currentPhotoIndex = currentPhotos.length - 1;
-                }
-                
-                displayCurrentPhoto();
-                
-                // Show the success message.
-                alert(data.message || '{{ _("Фото успішно видалено з вибраного") }}');
-            })
-            .catch(error => {
-                console.error('Error removing from favorites:', error);
-                alert(error.error || '{{ _("Помилка видалення з вибраного") }}');
+    function goToSeries(index, lastPhoto) {
+        if (index < 0 || index >= total) return;
+        if (index >= series.length) {
+            const mine = request;
+            loadMore().then(() => {
+                if (mine !== request) return;
+                if (index < series.length) goToSeries(index, lastPhoto);
+                else displayCurrentPhoto();
             });
-        });
+            return;
+        }
+        seriesIndex = index;
+        photoIndex = lastPhoto ? series[index].photos.length - 1 : 0;
+        displayCurrentPhoto();
     }
+
+    function step(delta) {
+        const next = photoIndex + delta;
+        if (next < 0) goToSeries(seriesIndex - 1, true);
+        else if (next >= series[seriesIndex].photos.length) goToSeries(seriesIndex + 1);
+        else { photoIndex = next; displayCurrentPhoto(); }
+    }
+
+    $('#next-btn').on('click', () => step(1));
+    $('#prev-btn').on('click', () => step(-1));
+    $('#next-series-btn').on('click', () => goToSeries(seriesIndex + 1));
+    $('#prev-series-btn').on('click', () => goToSeries(seriesIndex - 1));
+
+    // Keyboard: ← → frames, ↑ ↓ series; not while a filter has the focus.
+    $(document).on('keydown', function(e) {
+        if (!galleryWrapper.is(':visible') || e.ctrlKey || e.metaKey || e.altKey ||
+            $(e.target).closest('input, select, textarea, .select2-container').length) return;
+        const action = { ArrowRight: () => step(1), ArrowLeft: () => step(-1),
+                         ArrowDown: () => goToSeries(seriesIndex + 1),
+                         ArrowUp: () => goToSeries(seriesIndex - 1) }[e.key];
+        if (action) { e.preventDefault(); action(); }
+    });
+
+    // Flag for re-review, the same endpoint as on /identify.
+    flagBtn.on('click', function() {
+        const current = series[seriesIndex];
+        const note = prompt({{ _('Що визначено неправильно? Якщо знаєте, напишіть правильний вид.')|tojson }});
+        if (note === null) return;
+        const body = new FormData();
+        body.append('note', note);
+        fetchJson(`/{{ g.lang_code }}/camera-traps/observation/${current.observation_id}/flag`, {
+            method: 'POST', body, credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-CSRFToken': csrfToken }
+        }).then(() => {
+            current.flagged = true;
+            displayCurrentPhoto();
+        }).catch(error => alert((error && error.error) || {{ _('Помилка позначення серії.')|tojson }}));
+    });
+
+    // Remove from favourites (managers of the photo's institution).
+    $('#remove-favorite-btn').on('click', function() {
+        const current = series[seriesIndex];
+        const photo = current.photos[photoIndex];
+        if (!confirm({{ _('Ви впевнені, що хочете прибрати це фото з вибраного?')|tojson }})) return;
+        fetchJson('{{ url_for("camera_traps.remove_from_favorites", lang_code=g.lang_code) }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({ photo_id: photo.id })
+        }).then(() => {
+            photo.is_favorite = false;
+            if (mode() === 'favorites') {
+                current.photos = current.photos.filter(p => p !== photo);
+                if (!current.photos.length) {
+                    series = series.filter(s => s !== current);
+                    total -= 1;
+                    if (!series.length) { applyFilters(); return; }
+                    seriesIndex = Math.min(seriesIndex, series.length - 1);
+                    photoIndex = 0;
+                } else {
+                    photoIndex = Math.min(photoIndex, current.photos.length - 1);
+                }
+            }
+            displayCurrentPhoto();
+        }).catch(error => alert((error && error.error) || {{ _('Помилка видалення з вибраного')|tojson }}));
+    });
+
+    $('input[name=mode], #scope-select, #date-from, #date-to').on('change', applyFilters);
+    speciesSelect.on('change', () => loadGalleryPhotos(speciesSelect.val()));
+    loadGalleryPhotos(speciesSelect.val());
 });
 </script>
 {% endblock %}

@@ -153,6 +153,20 @@ def other_species_accepted(per_species, voters, primary):
     return OTHER_SPECIES_ID in accepted_species(per_species, voters, primary)
 
 
+def voters_to_outvote(per_species, voters):
+    """How many people must have voted before a returned series may close again.
+
+    An admin returns a series because its accepted species looks wrong. Every
+    page ranks species by head count, so the old leader can only be replaced
+    when the newcomers outnumber the people behind it: all who voted so far
+    plus (people behind the leader + 1). Fewer new votes would let the old
+    answer win again before anyone had a chance to correct it. The votes
+    already given stay and count.
+    """
+    leader = max((count for count, _q in per_species.values()), default=0)
+    return voters + leader + 1
+
+
 def can_close(per_species, voters, multi):
     """Closing rule of a pending series.
 

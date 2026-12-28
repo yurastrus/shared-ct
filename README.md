@@ -156,6 +156,7 @@ All routes are prefixed with `/<lang>/camera-traps`. `<lang>` is a two-letter lo
 | `GET` | `/api/next-observation-for-identification` | Fetch the next pending series |
 | `POST` | `/observation/<id>/flag` | Flag a series for re-review |
 | `POST` | `/observation/<id>/unflag` | Unflag a series |
+| `POST` | `/observation/<id>/return` | Admin: put a series back into the identification queue (see below) |
 
 The identification view and the photo viewer (`/photo/<photo_id>`) each include a client-side colour-invert toggle (☀ button). State persists across photo navigation via `sessionStorage`.
 
@@ -165,7 +166,8 @@ The identification view and the photo viewer (`/photo/<photo_id>`) each include 
 |---|---|---|
 | `GET` | `/photo/<photo_id>` | Single photo detail |
 | `GET` | `/observation/<obs_id>/photo/<index>` | Photo by index within a series |
-| `GET` | `/gallery` | Photo gallery with filtering |
+| `GET` | `/gallery` | Photo gallery: `mode=favorites` (default) or `mode=all` (every closed series whose photos are on disk), filters `scope`, `date_from`, `date_to`, `species_id` |
+| `GET` | `/api/gallery/species` | Species options with series counts for the same filters |
 | `GET` | `/thumbnails/<path>` | Serve cached thumbnails |
 | `GET` | `/photos/raw/<path>` | Serve original images |
 
@@ -509,3 +511,13 @@ Because this is an AGPL-licensed network application: if you run a modified
 version of this module on a server and let users interact with it over a
 network, you must also make the complete corresponding source code of your
 modified version available to those users (AGPL §13).
+
+## Returning a series for identification
+
+A verifier flags a wrongly identified series (on `/identify` or in the gallery); an admin presses ↻ on
+`/admin/flagged`. `utils.return_for_identification` reopens it, removes the flag and sets
+`observations.min_voters` = people who voted + people behind the leading species + 1
+(`consensus.voters_to_outvote`). Votes are kept. Pages rank species by head count, so that is the smallest
+number at which the newcomers can outvote the old answer; until then `closing_decision` keeps the series open,
+afterwards the usual closing rule decides. Archived series (photos deleted) cannot be returned.
+Column: `min_voters INTEGER NULL`; the model declares it, so add it before deploying the code.

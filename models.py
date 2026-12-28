@@ -293,6 +293,11 @@ class Observation(CTBase):
     flagged = Column(Boolean, nullable=False, default=False, server_default='false')
     flag_note = Column(Text)
 
+    # Set when an admin returns a finished series for identification: the
+    # series may not close before this many people have voted. NULL = no extra
+    # demand (utils.return_for_identification, 2026-12-28).
+    min_voters = Column(Integer)
+
     # Relationships
     location = relationship('Location', back_populates='observations')
 

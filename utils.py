@@ -14,6 +14,7 @@ from .database import get_ct_session, close_ct_session, get_ct_engine
 from .models import Location, Observation, Photo, UploadBatch, Identification
 from .consensus import (weighted_close, WEIGHTED_THRESHOLD_DEFAULT,
                         AI_VOTE_FACTOR_DEFAULT, accepted_species, can_close, consensus_ctes, is_multi_species, tally_votes,
+                        voters_to_outvote,
                         UNIDENTIFIABLE_MIN_VOTERS, UNIDENTIFIABLE_SPECIES_ID, OTHER_SPECIES_ID)
 
 
@@ -833,8 +834,11 @@ _LOAD = object()   # closing_decision: "fetch it yourself"
 
 
 def closing_decision(observation_id, user_identifications, db_session, config=None,
-                     weights=_LOAD, ai=_LOAD):
+                     weights=_LOAD, ai=_LOAD, min_voters=None):
     """(winner, accepted species) when the series closes now, else None.
+
+    ``min_voters``: observations.min_voters of the series, set when an admin
+    returned it for identification; it raises MIN_IDENTIFICATIONS.
 
     One place for the closing rule, used for every vote, the moderator check
     and the admin recount. CONSENSUS_MODE 'weighted' (default since
@@ -852,7 +856,7 @@ def closing_decision(observation_id, user_identifications, db_session, config=No
         config = current_app.config.get('CAMERA_TRAP_CONFIG', {})
     per_species, voters = tally_votes(user_identifications)
     min_ids = config.get('MIN_IDENTIFICATIONS', 3)
-    if voters < min_ids:
+    if voters < max(min_ids, min_voters or 0):
         return None
     if config.get('CONSENSUS_MODE', 'weighted') == 'weighted':
         from . import ct_settings
@@ -942,7 +946,8 @@ def check_consensus_for_observation(observation_id, db_session, moderator_overri
 
         # Votes are people: one verifier may name several species, and each
         # answer is copied onto every photo of the series.
-        decision = closing_decision(observation_id, user_identifications, db_session, config)
+        decision = closing_decision(observation_id, user_identifications, db_session, config,
+                                    min_voters=observation.min_voters)
         if decision is not None:
             winner_species, accepted = decision
             mark_observation_complete(
@@ -985,6 +990,28 @@ def reopen_observation(observation_id, db_session):
         current_app.logger.warning(
             f"was_correct reset skipped for obs {observation_id}: {ai_exc}")
     db_session.flush()
+
+
+def return_for_identification(observation, db_session):
+    """Put a series back into the identification queue; the new min_voters.
+
+    For a series whose accepted species looks wrong (admin list of flagged
+    series). Votes are kept, but the series cannot close until enough new
+    people have voted to outvote the old answer (consensus.voters_to_outvote).
+    The re-review flag is answered by this, so it is removed. Returns None for
+    an archived series: its photos are gone, nobody could identify them.
+    """
+    if observation.status not in ('completed', 'pending'):
+        return None
+    votes = db_session.query(
+        Identification.user_id, Identification.species_id, Identification.quantity,
+    ).join(Photo).filter(Photo.observation_id == observation.id).distinct().all()
+    observation.min_voters = voters_to_outvote(*tally_votes(votes))
+    observation.flagged = False
+    observation.flag_note = None
+    reopen_observation(observation.id, db_session)
+    db_session.flush()
+    return observation.min_voters
 
 
 def mark_observation_complete(observation_id, db_session, winner_species_id=None,
@@ -1039,14 +1066,15 @@ def _recount_pending_weighted(ct_session, config):
     once. Only pending series are read, so finished ones are never touched."""
     from .verifier_weights import load_weights, series_ai_answers
     rows = ct_session.execute(text("""
-        SELECT DISTINCT p.observation_id, i.user_id, i.species_id, i.quantity
+        SELECT DISTINCT p.observation_id, i.user_id, i.species_id, i.quantity, o.min_voters
         FROM identifications i
         JOIN photos p ON p.id = i.photo_id
         JOIN observations o ON o.id = p.observation_id
         WHERE o.status = 'pending'
     """)).fetchall()
-    by_obs = {}
-    for obs_id, user_id, species_id, quantity in rows:
+    by_obs, floors = {}, {}
+    for obs_id, user_id, species_id, quantity, min_voters in rows:
+        floors[obs_id] = min_voters
         by_obs.setdefault(obs_id, []).append((user_id, species_id, quantity))
     min_ids = config.get('MIN_IDENTIFICATIONS', 3)
     candidates = {o: v for o, v in by_obs.items()
@@ -1056,7 +1084,8 @@ def _recount_pending_weighted(ct_session, config):
     completed_count = 0
     for obs_id, votes in candidates.items():
         decision = closing_decision(obs_id, votes, ct_session, config,
-                                    weights=weights, ai=ai_answers.get(obs_id))
+                                    weights=weights, ai=ai_answers.get(obs_id),
+                                    min_voters=floors[obs_id])
         if decision is None:
             continue
         mark_observation_complete(obs_id, db_session=ct_session,
@@ -1099,6 +1128,10 @@ def migrate_pending_observations_to_single_identification():
             SELECT observation_id, species_id, rn, accepted, vote_count, voters
             FROM RankedConsensus
             WHERE voters >= :min_ids
+              -- returned by an admin: more people are needed (closing_decision)
+              AND NOT EXISTS (SELECT 1 FROM observations ob
+                              WHERE ob.id = RankedConsensus.observation_id
+                                AND ob.min_voters > RankedConsensus.voters)
               AND observation_id IN (
                   SELECT observation_id FROM RankedConsensus
                   WHERE rn = 1 AND vote_count * 2 > voters)
