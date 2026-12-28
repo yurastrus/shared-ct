@@ -73,6 +73,25 @@
         </div>
         {% endfor %}
 
+        {% if species.id is not none %}
+        <div class="sp-field">
+            <label for="f-keep_photos">{{ _('Зберігати фото') }}</label>
+            <div>
+            {% if species.id in always_kept_ids %}
+                <input type="checkbox" id="f-keep_photos" checked disabled>
+                <small class="text-muted">{{ _('Фото цієї категорії зберігаються завжди.') }}</small>
+            {% else %}
+                <input type="hidden" name="keep_photos__shown" value="1">
+                <input type="hidden" name="keep_photos__confirm" value="{{ 1 if keep_confirm else '' }}">
+                <input type="checkbox" id="f-keep_photos" name="keep_photos" value="1" {% if species.keep_photos %}checked{% endif %}
+                       data-warning-url="{{ url_for('camera_traps.species_deletion_warning', lang_code=g.lang_code, species_id=species.id) }}"
+                       data-question="{{ _('Зберегти?') }}">
+                <small class="text-muted">{{ _('Без галочки нічна очистка видаляє фото завершених серій, де визначено лише такі види.') }}</small>
+            {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
         <div class="sp-actions">
             <button type="submit" class="btn btn-primary">{{ _('Зберегти') }}</button>
             <a class="btn btn-secondary" href="{{ url_for('camera_traps.species_admin_list', lang_code=g.lang_code) }}">{{ _('Скасувати') }}</a>
@@ -85,5 +104,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('camera_traps.serve_ct_static', filename='js/species_admin.js', lang_code=g.lang_code) }}?v=3"></script>
+<script src="{{ url_for('camera_traps.serve_ct_static', filename='js/species_admin.js', lang_code=g.lang_code) }}?v=5"></script>
 {% endblock %}

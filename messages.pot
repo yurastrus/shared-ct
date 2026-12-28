@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 11:34+0200\n"
+"POT-Creation-Date: 2026-12-28 11:44+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1014,23 +1014,23 @@ msgid "недостатньо відомий"
 msgstr ""
 
 #: app/camera_traps/species_admin.py:43
-#: app/camera_traps/templates/species_admin_list.html:105
+#: app/camera_traps/templates/species_admin_list.html:103
 msgid "Латинська назва"
 msgstr ""
 
 #: app/camera_traps/species_admin.py:44
 #: app/camera_traps/templates/identification.html:364
-#: app/camera_traps/templates/species_admin_list.html:106
+#: app/camera_traps/templates/species_admin_list.html:104
 msgid "Українська назва"
 msgstr ""
 
 #: app/camera_traps/species_admin.py:45
-#: app/camera_traps/templates/species_admin_list.html:107
+#: app/camera_traps/templates/species_admin_list.html:105
 msgid "Англійська назва"
 msgstr ""
 
 #: app/camera_traps/species_admin.py:46
-#: app/camera_traps/templates/species_admin_list.html:109
+#: app/camera_traps/templates/species_admin_list.html:107
 msgid "Категорія"
 msgstr ""
 
@@ -1043,17 +1043,17 @@ msgid "Тип"
 msgstr ""
 
 #: app/camera_traps/species_admin.py:49
-#: app/camera_traps/templates/species_admin_list.html:110
+#: app/camera_traps/templates/species_admin_list.html:108
 msgid "Клас"
 msgstr ""
 
 #: app/camera_traps/species_admin.py:50
-#: app/camera_traps/templates/species_admin_list.html:111
+#: app/camera_traps/templates/species_admin_list.html:109
 msgid "Ряд"
 msgstr ""
 
 #: app/camera_traps/species_admin.py:51
-#: app/camera_traps/templates/species_admin_list.html:112
+#: app/camera_traps/templates/species_admin_list.html:110
 msgid "Родина"
 msgstr ""
 
@@ -1062,7 +1062,7 @@ msgid "Рід"
 msgstr ""
 
 #: app/camera_traps/species_admin.py:53
-#: app/camera_traps/templates/species_admin_list.html:113
+#: app/camera_traps/templates/species_admin_list.html:111
 msgid "Статус присутності"
 msgstr ""
 
@@ -1071,74 +1071,63 @@ msgid "Червона книга України (2021)"
 msgstr ""
 
 #: app/camera_traps/species_admin.py:55
-#: app/camera_traps/templates/species_admin_list.html:115
+#: app/camera_traps/templates/species_admin_list.html:113
 msgid "Активний"
 msgstr ""
 
-#: app/camera_traps/species_admin.py:121
+#: app/camera_traps/species_admin.py:119
 #, python-format
 msgid "Невідома категорія Червоної книги: %(v)s"
 msgstr ""
 
-#: app/camera_traps/species_admin.py:124
+#: app/camera_traps/species_admin.py:122
 #, python-format
 msgid "Поле «%(f)s» обов'язкове."
 msgstr ""
 
-#: app/camera_traps/species_admin.py:126
+#: app/camera_traps/species_admin.py:124
 #, python-format
 msgid "Поле «%(f)s» довше за %(n)s символів."
 msgstr ""
 
-#: app/camera_traps/species_admin.py:137
+#: app/camera_traps/species_admin.py:135
 msgid "Вид з такою латинською назвою вже є."
 msgstr ""
 
-#: app/camera_traps/species_admin.py:141 app/camera_traps/species_admin.py:196
+#: app/camera_traps/species_admin.py:139
 msgid "Вид не знайдено."
 msgstr ""
 
-#: app/camera_traps/species_admin.py:143
+#: app/camera_traps/species_admin.py:141
 #, python-format
 msgid ""
 "Латинську назву службового запису «%(n)s» змінювати не можна: за нею його"
 " шукає AI."
 msgstr ""
 
-#: app/camera_traps/species_admin.py:191
-msgid "Некоректний запит."
-msgstr ""
-
-#: app/camera_traps/species_admin.py:198
-#: app/camera_traps/templates/species_admin_list.html:133
-msgid "Фото цієї категорії зберігаються завжди."
-msgstr ""
-
-#: app/camera_traps/species_admin.py:202
+#: app/camera_traps/species_admin.py:184
 #, python-format
 msgid ""
 "Фото серій, де визначено лише «%(n)s», видалятимуться щоночі. Зараз таких"
-" завершених серій: %(s)s, фото: %(p)s. Видалене відновити не можна. "
-"Продовжити?"
+" завершених серій: %(s)s, фото: %(p)s. Видалене відновити не можна."
 msgstr ""
 
-#: app/camera_traps/species_admin.py:213
-#: app/camera_traps/templates/species_admin_list.html:101
-msgid "Не вдалося зберегти."
+#: app/camera_traps/species_admin.py:212
+msgid "Щоб підтвердити, натисніть «Зберегти» ще раз."
 msgstr ""
 
-#: app/camera_traps/species_admin.py:247
+#: app/camera_traps/species_admin.py:254
 #, python-format
 msgid "Збережено: %(n)s"
 msgstr ""
 
-#: app/camera_traps/species_admin.py:281
+#: app/camera_traps/species_admin.py:289
 msgid ""
 "Вид збережено, але голоси за пропозицією не перенесено. Об'єднайте "
 "пропозицію з цим видом вручну."
 msgstr ""
 
-#: app/camera_traps/species_admin.py:285
+#: app/camera_traps/species_admin.py:293
 #, python-format
 msgid "Пропозицію схвалено: голосів %(v)s, перераховано серій %(r)s."
 msgstr ""
@@ -5896,7 +5885,7 @@ msgstr ""
 #: app/camera_traps/templates/manage_locations.html:141
 #: app/camera_traps/templates/manage_locations.html:651
 #: app/camera_traps/templates/manage_locations.html:1025
-#: app/camera_traps/templates/species_admin_edit.html:77
+#: app/camera_traps/templates/species_admin_edit.html:96
 #: app/camera_traps/templates/verifier_weights.html:120
 msgid "Зберегти"
 msgstr ""
@@ -5904,7 +5893,7 @@ msgstr ""
 #: app/camera_traps/templates/manage_deployments.html:318
 #: app/camera_traps/templates/manage_locations.html:142
 #: app/camera_traps/templates/manage_locations.html:254
-#: app/camera_traps/templates/species_admin_edit.html:78
+#: app/camera_traps/templates/species_admin_edit.html:97
 #: app/camera_traps/templates/upload.html:96
 #: app/camera_traps/templates/upload_fast.html:202
 #: app/camera_traps/templates/upload_video.html:157
@@ -6669,6 +6658,25 @@ msgstr ""
 msgid "— не занесений —"
 msgstr ""
 
+#: app/camera_traps/templates/species_admin_edit.html:78
+#: app/camera_traps/templates/species_admin_list.html:106
+msgid "Зберігати фото"
+msgstr ""
+
+#: app/camera_traps/templates/species_admin_edit.html:82
+msgid "Фото цієї категорії зберігаються завжди."
+msgstr ""
+
+#: app/camera_traps/templates/species_admin_edit.html:88
+msgid "Зберегти?"
+msgstr ""
+
+#: app/camera_traps/templates/species_admin_edit.html:89
+msgid ""
+"Без галочки нічна очистка видаляє фото завершених серій, де визначено "
+"лише такі види."
+msgstr ""
+
 #: app/camera_traps/templates/species_admin_list.html:3
 msgid "Довідник видів — фотопастки"
 msgstr ""
@@ -6750,19 +6758,14 @@ msgstr ""
 msgid ""
 "Стовпець «Зберігати фото»: з галочкою мініатюри завершених серій "
 "лишаються на сервері назавжди, без галочки нічна очистка видаляє фото "
-"серій, де визначено лише такі види."
+"серій, де визначено лише такі види. Змінити можна кнопкою «Редагувати»."
 msgstr ""
 
-#: app/camera_traps/templates/species_admin_list.html:108
-#: app/camera_traps/templates/species_admin_list.html:131
-msgid "Зберігати фото"
-msgstr ""
-
-#: app/camera_traps/templates/species_admin_list.html:114
+#: app/camera_traps/templates/species_admin_list.html:112
 msgid "Червона книга"
 msgstr ""
 
-#: app/camera_traps/templates/species_admin_list.html:125
+#: app/camera_traps/templates/species_admin_list.html:123
 msgid "Редагувати"
 msgstr ""
 

@@ -69,15 +69,13 @@ def _q(col):
 
 
 def list_species(conn):
-    # keep_photos is not in FIELDS on purpose: the edit form posts every field,
-    # so a form opened before a change would silently untick it.
     cols = ', '.join(_q(c) for c in COLUMNS + ('keep_photos',))
     rows = conn.execute(text(f'SELECT id, {cols} FROM species ORDER BY scientific_name'))
     return [dict(r._mapping) for r in rows]
 
 
 def get_species(conn, species_id):
-    cols = ', '.join(_q(c) for c in COLUMNS)
+    cols = ', '.join(_q(c) for c in COLUMNS + ('keep_photos',))
     row = conn.execute(text(f'SELECT id, {cols} FROM species WHERE id = :i'),
                        {'i': species_id}).first()
     return dict(row._mapping) if row else None
@@ -158,7 +156,7 @@ def _form_context(conn, species, errors=()):
     return dict(species=species, fields=FIELDS, choices=choice_values(rows),
                 taxonomy=taxonomy_parents(rows), redbook_codes=REDBOOK_CODES,
                 redbook_labels=REDBOOK_LABELS, new_option=NEW_OPTION,
-                locked_names=LOCKED_NAMES, errors=list(errors))
+                locked_names=LOCKED_NAMES, always_kept_ids=ALWAYS_KEPT_IDS, errors=list(errors))
 
 
 @camera_traps_bp.route('/admin/species')
@@ -169,50 +167,50 @@ def species_admin_list(lang_code):
         rows = list_species(conn)
     proposals = _proposals_context()
     return render_template('species_admin_list.html', rows=rows,
-                           always_kept_ids=ALWAYS_KEPT_IDS,
                            redbook_labels=REDBOOK_LABELS,
                            redbook_rank={c: f'{i:02d}' for i, c in enumerate(REDBOOK_CODES)},
                            **proposals)
 
 
-@camera_traps_bp.route('/admin/species/keep-photos', methods=['POST'])
-@login_required
-@role_required('admin')
-def species_keep_photos(lang_code):
-    """Tick / untick "keep photos". Unticking deletes files at the next cleanup,
-    so without ``confirm`` it only answers how many series that would hit.
-    The id is in the body: the category ids are negative, <int:> rejects them."""
+def _deletion_warning(species_id, name):
+    """What unticking "keep photos" costs, in one sentence for the admin."""
     from .background_tasks import count_newly_deletable
     from .database import get_ct_session, close_ct_session
-    from .models import Species
-    data = request.get_json(silent=True) or {}
-    species_id, keep = data.get('species_id'), data.get('keep')
-    if type(species_id) is not int or type(keep) is not bool:
-        return jsonify({'error': _('Некоректний запит.')}), 400
     session = get_ct_session()
     try:
-        species = session.get(Species, species_id)
-        if species is None:
-            return jsonify({'error': _('Вид не знайдено.')}), 404
-        if not keep and species_id in ALWAYS_KEPT_IDS:
-            return jsonify({'error': _('Фото цієї категорії зберігаються завжди.')}), 400
-        if not keep and species.keep_photos and data.get('confirm') is not True:
-            series, photos = count_newly_deletable(session, species_id)
-            return jsonify({'needs_confirm': True, 'message': _(
-                'Фото серій, де визначено лише «%(n)s», видалятимуться щоночі. '
-                'Зараз таких завершених серій: %(s)s, фото: %(p)s. '
-                'Видалене відновити не можна. Продовжити?',
-                n=species.common_name_ua or species.scientific_name, s=series, p=photos)})
-        species.keep_photos = keep
-        session.commit()
-        current_app.logger.info(f'species {species_id}: keep_photos = {keep}')
-        return jsonify({'keep': keep})
-    except Exception as e:
-        session.rollback()
-        current_app.logger.error(f'keep_photos of species {species_id} failed: {e}')
-        return jsonify({'error': _('Не вдалося зберегти.')}), 500
+        series, photos = count_newly_deletable(session, species_id)
     finally:
         close_ct_session()
+    return _('Фото серій, де визначено лише «%(n)s», видалятимуться щоночі. '
+             'Зараз таких завершених серій: %(s)s, фото: %(p)s. '
+             'Видалене відновити не можна.', n=name, s=series, p=photos)
+
+
+@camera_traps_bp.route('/admin/species/<int(signed=True):species_id>/deletion-warning')
+@login_required
+@role_required('admin')
+def species_deletion_warning(lang_code, species_id):
+    """Text of the dialog shown before a species is saved without its tick."""
+    with get_ct_engine().connect() as conn:
+        species = get_species(conn, species_id)
+    if species is None:
+        abort(404)
+    return jsonify({'message': _deletion_warning(
+        species_id, species['common_name_ua'] or species['scientific_name'])})
+
+
+def _parse_keep_photos(form, old):
+    """(new value or None = leave as it is, errors, needs confirmation).
+
+    A form without the ``keep_photos__shown`` marker (opened before the field
+    existed, or a category that is always kept) never changes the value."""
+    if old is None or 'keep_photos__shown' not in form or old['id'] in ALWAYS_KEPT_IDS:
+        return None, [], False
+    keep = form.get('keep_photos') == '1'
+    if old['keep_photos'] and not keep and form.get('keep_photos__confirm') != '1':
+        warning = _deletion_warning(old['id'], old['common_name_ua'] or old['scientific_name'])
+        return keep, [warning, _('Щоб підтвердити, натисніть «Зберегти» ще раз.')], True
+    return keep, [], False
 
 
 def _proposals_context():
@@ -231,18 +229,27 @@ def _proposals_context():
 
 
 @camera_traps_bp.route('/admin/species/new', methods=['GET', 'POST'])
-@camera_traps_bp.route('/admin/species/<int:species_id>', methods=['GET', 'POST'])
+@camera_traps_bp.route('/admin/species/<int(signed=True):species_id>', methods=['GET', 'POST'])
 @login_required
 @role_required('admin')
 def species_admin_edit(lang_code, species_id=None):
     engine = get_ct_engine()
     if request.method == 'POST':
         values, errors = parse_form(request.form)
+        keep, confirm = None, False
+        if species_id is not None:
+            with engine.connect() as conn:
+                old = get_species(conn, species_id)
+            keep, keep_errors, confirm = _parse_keep_photos(request.form, old)
+            errors += keep_errors
         # A new species approved from a proposal (species_proposals.py).
         proposal_id = request.form.get('proposal_id', type=int) if species_id is None else None
         if not errors:
             with engine.begin() as conn:
                 saved_id, errors = save_species(conn, species_id, values)
+                if not errors and keep is not None:
+                    conn.execute(text('UPDATE species SET keep_photos = :k WHERE id = :i'),
+                                 {'k': keep, 'i': species_id})
             if not errors:
                 flash(_('Збережено: %(n)s', n=values['scientific_name']), 'success')
                 if proposal_id:
@@ -250,7 +257,8 @@ def species_admin_edit(lang_code, species_id=None):
                 return redirect(url_for('camera_traps.species_admin_list',
                                         lang_code=g.lang_code) + f'#sp-{saved_id}')
         with engine.connect() as conn:
-            ctx = _form_context(conn, dict(values, id=species_id), errors)
+            ctx = _form_context(conn, dict(values, id=species_id, keep_photos=keep), errors)
+        ctx['keep_confirm'] = confirm
         ctx['proposal'] = {'id': proposal_id} if proposal_id else None
         return render_template('species_admin_edit.html', **ctx), 400
 
