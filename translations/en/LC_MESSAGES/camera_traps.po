@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 12:51+0200\n"
+"POT-Creation-Date: 2026-12-28 13:08+0200\n"
 "PO-Revision-Date: 2026-06-11 00:00+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -3433,7 +3433,7 @@ msgid "Координати"
 msgstr "Coordinates"
 
 #: app/camera_traps/templates/ct_service_plan.html:59
-#: app/camera_traps/templates/flagged_list.html:24
+#: app/camera_traps/templates/flagged_list.html:30
 msgid "Зняти вибір"
 msgstr "Clear selection"
 
@@ -3778,7 +3778,7 @@ msgid "Включити у фільтр"
 msgstr "Include into filtering"
 
 #: app/camera_traps/templates/dashboard.html:387
-#: app/camera_traps/templates/flagged_list.html:24
+#: app/camera_traps/templates/flagged_list.html:30
 msgid "Вибрати всі"
 msgstr "Check all"
 
@@ -4196,50 +4196,67 @@ msgstr "Series flagged by verifiers for review. Total:"
 msgid "Наразі немає позначених серій."
 msgstr "No flagged series yet."
 
+#: app/camera_traps/templates/flagged_list.html:20
 #: app/camera_traps/templates/flagged_list.html:21
+msgid "Фільтр: логін, локація, вид, коментар, дата"
+msgstr "Filter: login, location, species, comment, date"
+
+#: app/camera_traps/templates/flagged_list.html:25
+#: app/camera_traps/templates/flagged_list.html:33
+msgid "З них приховано фільтром:"
+msgstr "Of these, hidden by the filter:"
+
+#: app/camera_traps/templates/flagged_list.html:27
 msgid ""
 "Повернути вибрані серії на визначення? Попередні відповіді лишаються, але"
 " кожній серії знадобляться нові люди. Позначки й коментарі цих серій зі "
 "списку зникнуть. Вибрано:"
-msgstr "Return the selected series for identification? The answers already given stay, but every series will need new people. The flags and comments of these series will disappear from the list. Selected:"
+msgstr ""
+"Return the selected series for identification? The answers already given "
+"stay, but every series will need new people. The flags and comments of "
+"these series will disappear from the list. Selected:"
 
-#: app/camera_traps/templates/flagged_list.html:25
+#: app/camera_traps/templates/flagged_list.html:31
 msgid "Повернути вибрані в чергу"
 msgstr "Return selected to the queue"
 
-#: app/camera_traps/templates/flagged_list.html:34
+#: app/camera_traps/templates/flagged_list.html:36
+msgid "За цим фільтром карток немає."
+msgstr "No cards match this filter."
+
+#: app/camera_traps/templates/flagged_list.html:43
 msgid "Прев’ю серії"
 msgstr "Series preview"
 
-#: app/camera_traps/templates/flagged_list.html:42
+#: app/camera_traps/templates/flagged_list.html:51
 msgid "Вибрати"
 msgstr "Select"
 
-#: app/camera_traps/templates/flagged_list.html:51
+#: app/camera_traps/templates/flagged_list.html:60
 msgid "Позначив користувач"
 msgstr "Flagged by"
 
-#: app/camera_traps/templates/flagged_list.html:53
+#: app/camera_traps/templates/flagged_list.html:62
 msgid "Автор невідомий"
 msgstr "Unknown flag author"
 
-#: app/camera_traps/templates/flagged_list.html:57
+#: app/camera_traps/templates/flagged_list.html:66
 msgid "Відповіді:"
 msgstr "Answers:"
 
-#: app/camera_traps/templates/flagged_list.html:58
+#: app/camera_traps/templates/flagged_list.html:67
 msgid "немає"
 msgstr "none"
 
-#: app/camera_traps/templates/flagged_list.html:63
+#: app/camera_traps/templates/flagged_list.html:72
 msgid "(без коментаря)"
 msgstr "(no comment)"
 
-#: app/camera_traps/templates/flagged_list.html:67
+#: app/camera_traps/templates/flagged_list.html:76
 msgid "Визначити"
 msgstr "Identify"
 
-#: app/camera_traps/templates/flagged_list.html:71
+#: app/camera_traps/templates/flagged_list.html:80
 msgid ""
 "Повернути серію на визначення? Попередні відповіді лишаються. Серія "
 "завершиться, коли її визначать ще щонайменше стільки нових людей:"
@@ -4247,16 +4264,16 @@ msgstr ""
 "Return the series for identification? The earlier answers stay. The "
 "series will close after at least this many new people have identified it:"
 
-#: app/camera_traps/templates/flagged_list.html:74
-#: app/camera_traps/templates/flagged_list.html:75
+#: app/camera_traps/templates/flagged_list.html:83
+#: app/camera_traps/templates/flagged_list.html:84
 msgid "Повернути на визначення"
 msgstr "Return for identification"
 
-#: app/camera_traps/templates/flagged_list.html:78
+#: app/camera_traps/templates/flagged_list.html:87
 msgid "Фото вже видалено, повернути не можна"
 msgstr "Photos already deleted, cannot be returned"
 
-#: app/camera_traps/templates/flagged_list.html:83
+#: app/camera_traps/templates/flagged_list.html:92
 msgid "Зняти позначку"
 msgstr "Remove flag"
 

@@ -15,8 +15,14 @@
     {% if not items %}
         <p class="text-muted">{{ _('Наразі немає позначених серій.') }}</p>
     {% else %}
+    <div class="flagged-select-bar">
+    <input type="search" id="flagged-search" class="form-control flagged-search" autocomplete="off"
+           placeholder="{{ _('Фільтр: логін, локація, вид, коментар, дата') }}"
+           aria-label="{{ _('Фільтр: логін, локація, вид, коментар, дата') }}">
+    <span id="flagged-shown" class="flagged-time" aria-live="polite"></span>
     {% if items|selectattr('can_return')|list %}
-    <form method="post" id="return-selected" class="flagged-select-bar"
+    <form method="post" id="return-selected" class="flagged-select-form"
+          data-hidden="{{ _('З них приховано фільтром:') }}"
           action="{{ url_for('camera_traps.return_flagged_observations', lang_code=g.lang_code) }}"
           data-confirm="{{ _('Повернути вибрані серії на визначення? Попередні відповіді лишаються, але кожній серії знадобляться нові люди. Позначки й коментарі цих серій зі списку зникнуть. Вибрано:') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
@@ -24,7 +30,10 @@
                 data-all="{{ _('Вибрати всі') }}" data-none="{{ _('Зняти вибір') }}">{{ _('Вибрати всі') }}</button>
         <button type="submit" class="btn btn-warning" id="return-selected-btn" disabled>&#8635; {{ _('Повернути вибрані в чергу') }} (<span id="selected-count">0</span>)</button>
     </form>
+    <span id="selected-hidden" class="flagged-time" hidden>{{ _('З них приховано фільтром:') }} <strong></strong></span>
     {% endif %}
+    </div>
+    <p id="flagged-nothing" class="text-muted" hidden>{{ _('За цим фільтром карток немає.') }}</p>
     <div class="flagged-grid">
         {% for it in items %}
         <div class="flagged-card">
@@ -99,28 +108,56 @@ document.querySelectorAll('.flagged-return').forEach(form =>
     form.addEventListener('submit', e => { if (!confirm(form.dataset.confirm)) e.preventDefault(); }));
 
 (function () {
+    const cards = [...document.querySelectorAll('.flagged-card')];
+    if (!cards.length) return;
     const form = document.getElementById('return-selected');
-    if (!form) return;
     const boxes = [...document.querySelectorAll('input[name="obs_ids"]')];
+    const search = document.getElementById('flagged-search');
     const allBtn = document.getElementById('select-all-btn');
-    const picked = () => boxes.filter(b => b.checked).length;
+    const shown = b => !b.closest('.flagged-card').hidden;
+    const picked = () => boxes.filter(b => b.checked);
+    // What the card says (place, date, who flagged, answers, comment), without button labels.
+    const texts = new Map(cards.map(c => [c, [...c.querySelectorAll('.flagged-card__meta, p.flagged-note')]
+        .map(el => el.textContent).join(' ').replace(/\s+/g, ' ').toLowerCase()]));
+
     function refresh() {
-        const n = picked();
+        const n = picked().length, hidden = picked().filter(b => !shown(b)).length;
+        const visible = boxes.filter(shown);
+        boxes.forEach(b => b.closest('.flagged-card').classList.toggle('flagged-card--picked', b.checked));
+        if (!form) return;
         document.getElementById('selected-count').textContent = n;
         document.getElementById('return-selected-btn').disabled = !n;
-        allBtn.textContent = n === boxes.length ? allBtn.dataset.none : allBtn.dataset.all;
-        boxes.forEach(b => b.closest('.flagged-card').classList.toggle('flagged-card--picked', b.checked));
+        const note = document.getElementById('selected-hidden');
+        note.hidden = !hidden;
+        note.querySelector('strong').textContent = hidden;
+        allBtn.disabled = !visible.length;
+        allBtn.textContent = visible.length && visible.every(b => b.checked) ? allBtn.dataset.none : allBtn.dataset.all;
     }
-    allBtn.addEventListener('click', () => {
-        const on = picked() < boxes.length;
-        boxes.forEach(b => { b.checked = on; });
+    // The filter only hides cards: ticks stay as they were, hidden ones too.
+    function filter() {
+        const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+        cards.forEach(c => { c.hidden = !words.every(w => texts.get(c).includes(w)); });
+        const n = cards.filter(c => !c.hidden).length;
+        document.getElementById('flagged-shown').textContent = words.length ? n + ' / ' + cards.length : '';
+        document.getElementById('flagged-nothing').hidden = n > 0;
         refresh();
-    });
+    }
+    search.addEventListener('input', filter);
     boxes.forEach(b => b.addEventListener('change', refresh));
-    form.addEventListener('submit', e => {
-        if (!confirm(form.dataset.confirm + ' ' + picked() + '.')) e.preventDefault();
-    });
-    window.addEventListener('pageshow', refresh);
+    if (form) {
+        // Works on the cards the filter shows, the others keep their ticks.
+        allBtn.addEventListener('click', () => {
+            const visible = boxes.filter(shown), on = !visible.every(b => b.checked);
+            visible.forEach(b => { b.checked = on; });
+            refresh();
+        });
+        form.addEventListener('submit', e => {
+            const hidden = picked().filter(b => !shown(b)).length;
+            const extra = hidden ? ' ' + form.dataset.hidden + ' ' + hidden + '.' : '';
+            if (!confirm(form.dataset.confirm + ' ' + picked().length + '.' + extra)) e.preventDefault();
+        });
+    }
+    window.addEventListener('pageshow', filter);
 })();
 </script>
 {% endblock %}
