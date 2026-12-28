@@ -1522,6 +1522,8 @@ body.dark-theme .select2-container--default .select2-selection--multiple {
 .gallery-mode span { display: block; padding: 7px 14px; color: var(--text-primary); background: var(--input-bg); font-weight: 600; font-size: 0.9rem; white-space: nowrap; }
 .gallery-mode input:checked + span { background: var(--color-primary); color: #fff; }
 .gallery-mode input:focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: -4px; }
+.gallery-species { display: flex; justify-content: space-between; gap: 16px; }
+.gallery-species__count { flex: none; opacity: 0.7; font-variant-numeric: tabular-nums; }
 .gallery-series-nav { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 15px; }
 .gallery-series-nav #series-position { color: var(--text-primary); font-size: 0.9rem; text-align: center; }
 

@@ -181,7 +181,16 @@ $(document).ready(function() {
     // Location and user names are typed by people: never put them in as HTML.
     const esc = value => $('<i>').text(value == null ? '' : value).html();
 
-    speciesSelect.select2({ width: '100%' });
+    // "Name (Latin) · 15": the number gets its own column on the right, so a
+    // long name never pushes it to a second line; the list is as wide as needed.
+    function speciesRow(option) {
+        const cut = option.text.lastIndexOf(' · ');
+        if (cut < 0) return option.text;
+        return $('<span class="gallery-species">').append(
+            $('<span>').text(option.text.slice(0, cut)),
+            $('<span class="gallery-species__count">').text(option.text.slice(cut + 3)));
+    }
+    speciesSelect.select2({ width: '100%', dropdownAutoWidth: true, templateResult: speciesRow });
     $('#scope-select').select2({ width: '100%' });
 
     function mode() { return $('input[name=mode]:checked').val(); }
