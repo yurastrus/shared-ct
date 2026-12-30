@@ -759,9 +759,50 @@ $(document).ready(function() {
     const aiEmptyHint =
         "{{ _('AI ще не виконував класифікацію — список порожній.') }}";
 
-    function refreshAiSpeciesList() {
+    let aiListRequest = 0;  // only the newest answer may rebuild the list
+
+    // The species under the filter may have run out (or the last series was
+    // just answered): keep it in the list with (0), in its old place. Dropping
+    // it would change the filter without loading a new series.
+    function keepSelectedSpecies($sel, items) {
+        const value = $sel.val();
+        if (!value || value === '-1' || aiGroupOptions.some(g => g.value === value)
+                || items.some(s => String(s.id) === value)) return items;
+        const species = $sel.find('option').get().filter(o =>
+            o.value && o.value !== '-1' && !aiGroupOptions.some(g => g.value === o.value));
+        const index = species.findIndex(o => o.value === value);
+        const kept = {id: value, text: species[index].text.replace(/ \(\d+\)$/, '') + ' (0)'};
+        return [...items.slice(0, index), kept, ...items.slice(index)];
+    }
+
+    // Redraw the open list from the new options; the search text, the scroll
+    // position and the highlighted row stay as they were.
+    function redrawOpenAiList($sel) {
+        const s2 = $sel.data('select2');
+        if (!s2 || !s2.isOpen()) return;
+        const $results = s2.$results;
+        const scrollTop = $results.scrollTop();
+        const rowValue = li => {
+            const data = $.fn.select2.amd.require('select2/utils').GetData(li, 'data');
+            return data ? String(data.id) : null;
+        };
+        const highlighted = $results.find('.select2-results__option--highlighted')[0];
+        const value = highlighted ? rowValue(highlighted) : null;
+        s2.trigger('query', {term: s2.dropdown.$search ? s2.dropdown.$search.val() : ''});
+        if (value !== null) {
+            $results.find('.select2-results__option--selectable')
+                .filter((_, li) => rowValue(li) === value).trigger('mouseenter');
+        }
+        $results.scrollTop(scrollTop);
+    }
+
+    // onOpen: refresh the numbers of a list that is already on screen. It must
+    // not be disabled then (select2 closes a disabled list), and the selected
+    // filter never changes.
+    function refreshAiSpeciesList({onOpen = false} = {}) {
         const $sel = $('#ai-species-select');
         if (!$sel.length) return Promise.resolve();
+        const request = ++aiListRequest;
 
         const scopeVal = $('#scope-select').val() || '';
         const params = new URLSearchParams();
@@ -771,8 +812,7 @@ $(document).ready(function() {
             params.set('scope_ecoregion', scopeVal.slice('ecoregion:'.length));
         }
 
-        const prevVal = $sel.val();
-        $sel.prop('disabled', true);
+        if (!onOpen) $sel.prop('disabled', true);
 
         const url = aiSpeciesEndpoint +
             (params.toString() ? '?' + params.toString() : '');
@@ -780,7 +820,16 @@ $(document).ready(function() {
         return fetch(url, {credentials: 'same-origin'})
             .then(r => r.ok ? r.json() : Promise.reject(r))
             .then(data => {
-                const items = data && data.items || [];
+                if (request !== aiListRequest) return;
+                let items = data && data.items || [];
+                // Read now, not before the request: the user may have picked
+                // another filter while it ran.
+                const prevVal = $sel.val();
+                if (onOpen) {
+                    // No counts = the server could not compute them; old ones stay.
+                    if (!data || !data.group_counts || !('' in data.group_counts)) return;
+                    items = keepSelectedSpecies($sel, items);
+                }
                 const counts = data && data.group_counts || {};
                 const withCount = (text, key) => key in counts ? text + ' (' + counts[key] + ')' : text;
                 // Rebuild the options.
@@ -805,19 +854,25 @@ $(document).ready(function() {
                 // Disabled when nothing has been classified in this scope. The
                 // group filters are left disabled too: with no predictions at
                 // all, "not empty" and "animals only" would both match nothing.
-                if (items.length === 0) {
+                if (items.length === 0 && !onOpen) {
                     $sel.prop('disabled', true).attr('title', aiEmptyHint);
                 } else {
                     $sel.prop('disabled', false).removeAttr('title');
                 }
                 // The options were just recreated with the desktop wording.
                 applyFilterPlaceholders();
+                if (onOpen) redrawOpenAiList($sel);
             })
             .catch(err => {
                 console.warn('Не вдалося оновити AI-список:', err);
-                $sel.prop('disabled', false);
+                if (request === aiListRequest) $sel.prop('disabled', false);
             });
     }
+
+    // Fresh numbers each time the list is opened: it opens at once with the old
+    // ones, the new ones replace them when they arrive (~0.35 s for everything,
+    // 5-250 ms for one institution on prod).
+    $('#ai-species-select').on('select2:open', () => refreshAiSpeciesList({onOpen: true}));
 
     $('#scope-select').on('change', function() {
         refreshAiSpeciesList().then(() => {
