@@ -621,6 +621,24 @@ $(document).ready(function() {
         counterElement.text(text).show();
     }
 
+    // Keep the number of the selected AI filter in step with the "remaining"
+    // counter. next: old number -> new number. The other options get theirs when
+    // the list is opened.
+    function updateSelectedAiCount(next) {
+        const $sel = $('#ai-species-select');
+        const $opt = $sel.find('option:selected');
+        const match = / \((\d+)\)$/.exec($opt.text());
+        if (!match) return;
+        const suffix = ` (${Math.max(0, next(Number(match[1])))})`;
+        $opt.text($opt.text().slice(0, match.index) + suffix);
+        if ($opt.val() === '') $opt.attr('data-suffix', suffix);
+        if ($sel.data('select2')) {
+            // select2 caches the text of an option it has already shown.
+            $.fn.select2.amd.require('select2/utils').RemoveData($opt[0]);
+            $sel.trigger('change.select2');
+        }
+    }
+
     function renderActivity(count) {
         if (Number.isInteger(count)) {
             $('#identification-activity-count').text(`+${count}`);
@@ -660,6 +678,10 @@ $(document).ready(function() {
                     remainingIdentificationsCount = data.remaining_count;
                     alreadyIdentifiedCount = data.already_identified_count || 0;
                     renderCounter();
+                    // The filter may have changed again while this ran.
+                    if ($('#ai-species-select').val() === aiSpeciesId) {
+                        updateSelectedAiCount(() => remainingIdentificationsCount);
+                    }
                 }
             })
             .catch(error => {
@@ -2135,6 +2157,7 @@ $(document).ready(function() {
                     alreadyIdentifiedCount--;
                 }
                 renderCounter();
+                updateSelectedAiCount(n => n - 1);
             }
             loadNextObservation();
         })
