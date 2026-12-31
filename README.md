@@ -322,10 +322,16 @@ For full installation steps, environment variable reference, and deployment inst
 `/<lang>/camera-traps/report` builds a DOCX for one institution and a year or
 any dates: overview and counting rules, effort map and table, species table
 with Red Data Book of Ukraine status, RDBU table, one map per main species,
-seasonal and diel charts. Admin only for now (`REPORT_MIN_ROLE` in
-`report_routes.py`); below admin the institutions offered are those the user
-manages (`access.manage_institution_ids`).
+seasonal and diel charts.
 
+- **Access**, the same rule as in the PAM report: analysts, managers and admins
+  (`REPORT_MIN_ROLE` in `report_routes.py`; admin only before). Below admin the
+  institutions offered are those the user has camera-trap access to
+  (`access.allowed_institution_ids`), checked again when the job starts.
+  Coordinates, on the preview map and in the DOCX, are exact only for an admin
+  and a manager of that institution, shifted by 100 m for the rest.
+- `report_figures.py`: every map and chart, an identical copy of the PAM file
+  (see `REPORT_FORMAT.md`, "Figures").
 - `report_kit.py`: territory boundaries from the host's `geodata` database
   (optional; partner layers first, then the DZK register by name), KML/KMZ
   upload (one report only), maps on OSM tiles fetched by the server (cache in

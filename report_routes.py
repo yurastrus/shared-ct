@@ -5,10 +5,12 @@ The page picks an institution, a period (a year or any dates) and a territory
 boundary (from the geodata database, a KML/KMZ upload or none), then builds a
 DOCX in a background thread and offers it for download.
 
-Access: ``REPORT_MIN_ROLE`` (admin for now). Below admin, the institutions on
-offer are only those the user *manages* in this module
-(``access.manage_institution_ids``), checked again on the server when the job
-starts. Lowering the role later needs no other change.
+Access, the same rule as in the PAM report: ``REPORT_MIN_ROLE`` (analyst, so
+managers and admins too; admin only until 2026-12-31). Below admin, the
+institutions on offer are those the user has camera-trap access to
+(``access.allowed_institution_ids``), checked again on the server when the job
+starts. Camera coordinates are exact only for an admin and a manager of that
+institution, shifted for the rest (``coord_privacy``).
 """
 import os
 from datetime import date, datetime
@@ -25,16 +27,25 @@ from . import access as ct_access
 from . import report_ct
 from . import report_kit as rk
 from . import report_todo
+from . import coord_privacy
 from .database import get_ct_engine
 from .decorators import role_required
 from .domain import _
 
-REPORT_MIN_ROLE = 'admin'
+REPORT_MIN_ROLE = 'analyst'
+REPORT_ROLES = ('analyst', 'manager', 'admin')      # a host may have no role hierarchy
 MIN_REPORT_YEAR = 2010
 
 
 def _is_admin():
     return current_user.is_authenticated and current_user.has_role('admin')
+
+
+def can_open_report(user):
+    """Whether to show the hub card; the routes check for themselves."""
+    if not getattr(user, 'is_authenticated', False) or not any(user.has_role(r) for r in REPORT_ROLES):
+        return False
+    return ct_access.is_admin(user) or ct_access.has_module_access(user)
 
 
 def _guard(view):
@@ -46,7 +57,7 @@ def _report_institutions():
     """Institutions the user may build a report for, sorted by Ukrainian name."""
     if _is_admin():
         return Institution.query.order_by(Institution.name_uk).all()
-    ids = set(ct_access.manage_institution_ids(current_user) or ())
+    ids = set(ct_access.allowed_institution_ids(current_user) or ())
     if not ids:
         return []
     return Institution.query.filter(Institution.id.in_(ids)).order_by(Institution.name_uk).all()
@@ -198,13 +209,19 @@ def _report_locations(lang_code):
         return jsonify({'error': 'forbidden'}), 403
     with get_ct_engine().connect() as conn:
         rows = conn.execute(text("""
-            SELECT l.name, l.latitude, l.longitude
+            SELECT l.name, l.latitude, l.longitude, l.latitude_public, l.longitude_public
             FROM locations l
             JOIN location_institutions li ON li.location_id = l.id
             WHERE li.institution_id = :inst AND l.is_valid IS NOT FALSE
         """), {'inst': inst.id}).fetchall()
-    return jsonify({'locations': [{'name': r.name, 'lat': float(r.latitude), 'lon': float(r.longitude)}
-                                  for r in rows if r.latitude is not None]})
+    exact = ct_access.can_manage_institutions(current_user, [inst.id])
+    out = []
+    for r in rows:
+        if r.latitude is None or r.longitude is None:
+            continue
+        lat, lon = coord_privacy.shown(exact, r.latitude, r.longitude, r.latitude_public, r.longitude_public)
+        out.append({'name': r.name, 'lat': lat, 'lon': lon})
+    return jsonify({'locations': out})
 
 
 def _period_from_form(form):
@@ -275,9 +292,8 @@ def _report_start(lang_code):
     tile_dir = os.path.join(app.instance_path, 'report_tiles')
 
     inst_id = inst.id
-    # Whoever does not manage the institution never gets exact camera positions,
-    # also if the page is opened to more roles later (coord_privacy.py).
-    exact = _is_admin() or inst_id in set(ct_access.manage_institution_ids(current_user) or ())
+    # Whoever does not manage the institution never gets exact camera positions (coord_privacy.py).
+    exact = ct_access.can_manage_institutions(current_user, [inst_id])
 
     def build(progress):
         boundary, name = None, boundary_name

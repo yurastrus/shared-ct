@@ -29,6 +29,7 @@ from sqlalchemy import text
 from . import gap_analysis as ga
 from . import report_compare as rc
 from . import report_extra as rx
+from . import report_figures as rf
 from . import report_kit as rk
 from .consensus import consensus_ctes
 
@@ -48,11 +49,6 @@ PRESENCE_GROUPS = (
     ('cats', (39,)),
     ('livestock', (-7, -10, -11, -19)),    # horse, cow, sheep, goat
 )
-PRESENCE_COLORS = {'people': '#c62828', 'vehicles': '#37474f', 'dogs': '#ef6c00', 'cats': '#6a1b9a',
-                   'livestock': '#2e7d32'}
-MAP_WIDTH_IN = 6.7
-MAP_ASPECT = 1.3           # width / height of every map in the report
-SPECIES_MAP_WIDTH_CM = 13.5   # two maps with captions fit on a page
 
 CATEGORY_ORDER = ('mammals', 'birds', 'other')
 
@@ -121,7 +117,7 @@ T = {
         'h_effort': 'Зусилля і якість даних',
         'effort_intro': 'Розташування камер показано на рис. [[fig_effort]], роботу кожної локації в табл. [[tab_effort]], розподіл зусилля за місяцями на рис. [[fig_months]].',
         'effort_intro_nomap': 'Роботу кожної локації показано в табл. [[tab_effort]], розподіл зусилля за місяцями на рис. [[fig_months]].',
-        'effort_map': 'Локації фотопасток. Розмір кружка пропорційний кількості камеро-діб.',
+        'effort_map': 'Локації фотопасток. Площа кружка пропорційна кількості камеро-діб.',
         'effort_table': 'Зусилля і реєстрації по локаціях',
         'effort_cols': ['Локація', 'Широта', 'Довгота', 'Перша доба', 'Остання доба', 'Камеро-діб', 'Реєстрацій', 'Видів'],
         'effort_month': 'Камеро-доби по місяцях',
@@ -145,9 +141,8 @@ T = {
         'found_one': ' Відстань між локаціями не визначається.',
         'found_net': 'Для порівняння, відстань між сусідніми камерами всієї мережі: найменша {min} км, середня {mean} км, найбільша {max} км; між найвіддаленішими камерами {span} км.',
         'h_maps': 'Поширення',
-        'maps_intro': 'Карти подано для всіх видів Червоної книги, чужорідних видів і {n} інших найчастіше зареєстрованих видів. Зафарбований кружок: вид зареєстровано (розмір відповідає кількості реєстрацій). Порожній кружок: камера працювала, але вид не зареєстровано. Відсутність реєстрації не доводить відсутності виду.',
+        'maps_intro': 'Карти подано для всіх видів Червоної книги, чужорідних видів і {n} інших найчастіше зареєстрованих видів. Зафарбований кружок: вид зареєстровано (площа відповідає кількості реєстрацій). Порожній кружок: камера працювала, але вид не зареєстровано. Відсутність реєстрації не доводить відсутності виду.',
         'species_map': '{name} ({latin}): реєстрації по локаціях',
-        'legend_with': 'вид зареєстровано',
         'legend_without': 'камера була, вид не зареєстровано',
         'biotope_table': 'Локації, зусилля і види за біотопами',
         'biotope_cols': ['Біотоп', 'Локацій', 'Камеро-діб', 'Видів', 'Реєстра-цій', 'На 100 камеро-діб', 'Види Червоної книги'],
@@ -184,7 +179,7 @@ T = {
         'matched_points': 'спільні',
         'matched_note': 'Рядок «спільні»: минулий рік → звітний рік на тих самих точках. Його подано для видів, які хоча б в одному з років траплялися щонайменше на {n} локаціях, якщо спільні точки є.',
         'of': 'з',
-        'index_chart': 'Реєстрації на 100 камеро-діб із 95% інтервалом. Порожній кружок: рік із малим зусиллям. {season}',
+        'index_chart': 'Реєстрації на 100 камеро-діб із 95% інтервалом. {season}',
         'verdict_table': 'Звітний рік ({now}) проти {prev} для поширених видів. {season}',
         'verdict_cols': ['Вид', '{prev}: частота (95% інтервал)', '{now}: частота (95% інтервал)', 'Усі точки', 'Спільні точки ({n})'],
         'verdict': {'within': 'різниця в межах похибки', 'higher': 'вища, інтервали не перекриваються',
@@ -210,7 +205,12 @@ T = {
         'share_axis': '% камеро-діб',
         'weekdays': ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'],
         'outside_note': '{n} з {total} локацій лежать поза межами території.',
-        'units': ('м', 'км'),
+        'legend_boundary': 'межа території',
+        'legend_no_effort': 'камери не працювали',
+        'month_axis': 'Місяць',
+        'weekday_axis': 'День тижня',
+        'year_legend': {'report_year': 'звітний рік', 'past_years': 'попередні роки',
+                        'low_effort': 'рік із малим зусиллям', 'interval': '95% інтервал'},
         'table_word': 'Таблиця',
         'figure_word': 'Рис.',
     },
@@ -261,7 +261,7 @@ T = {
         'h_effort': 'Effort and data quality',
         'effort_intro': 'Camera positions are shown in Fig. [[fig_effort]], the work of each location in Table [[tab_effort]], effort by month in Fig. [[fig_months]].',
         'effort_intro_nomap': 'The work of each location is shown in Table [[tab_effort]], effort by month in Fig. [[fig_months]].',
-        'effort_map': 'Camera-trap locations. Circle size is proportional to camera-days.',
+        'effort_map': 'Camera-trap locations. Circle area is proportional to camera-days.',
         'effort_table': 'Effort and records per location',
         'effort_cols': ['Location', 'Latitude', 'Longitude', 'First day', 'Last day', 'Camera-days', 'Records', 'Species'],
         'effort_month': 'Camera-days per month',
@@ -285,9 +285,8 @@ T = {
         'found_one': ' Distance between locations is not defined.',
         'found_net': 'For reference, the distance between neighbouring cameras of the whole network: minimum {min} km, mean {mean} km, maximum {max} km; between the farthest cameras {span} km.',
         'h_maps': 'Distribution',
-        'maps_intro': 'Maps are given for every Red Data Book species, every non-native species and the {n} most recorded of the others. Filled circle: species recorded (size follows the number of records). Hollow circle: a camera ran there but the species was not recorded. No record does not prove absence.',
+        'maps_intro': 'Maps are given for every Red Data Book species, every non-native species and the {n} most recorded of the others. Filled circle: species recorded (its area follows the number of records). Hollow circle: a camera ran there but the species was not recorded. No record does not prove absence.',
         'species_map': '{name} ({latin}): records per location',
-        'legend_with': 'species recorded',
         'legend_without': 'camera there, species not recorded',
         'biotope_table': 'Locations, effort and species by habitat',
         'biotope_cols': ['Habitat', 'Locations', 'Camera-days', 'Species', 'Records', 'Per 100 camera-days', 'Red Data Book species'],
@@ -324,7 +323,7 @@ T = {
         'matched_points': 'matched',
         'matched_note': 'Row "matched": past year → report year at the same points. It is given for species recorded at {n} or more locations in at least one of the years, if there are matched points.',
         'of': 'of',
-        'index_chart': 'Records per 100 camera-days with a 95% interval. Hollow circle: low-effort year. {season}',
+        'index_chart': 'Records per 100 camera-days with a 95% interval. {season}',
         'verdict_table': 'Report year ({now}) against {prev} for common species. {season}',
         'verdict_cols': ['Species', '{prev}: rate (95% interval)', '{now}: rate (95% interval)', 'All points', 'Matched points ({n})'],
         'verdict': {'within': 'difference within the error', 'higher': 'higher, intervals do not overlap',
@@ -350,7 +349,12 @@ T = {
         'share_axis': '% of camera-days',
         'weekdays': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
         'outside_note': '{n} of {total} locations lie outside the territory.',
-        'units': ('m', 'km'),
+        'legend_boundary': 'boundary of the territory',
+        'legend_no_effort': 'no camera worked',
+        'month_axis': 'Month',
+        'weekday_axis': 'Day of the week',
+        'year_legend': {'report_year': 'report year', 'past_years': 'earlier years',
+                        'low_effort': 'low-effort year', 'interval': '95% interval'},
         'table_word': 'Table',
         'figure_word': 'Fig.',
     },
@@ -628,14 +632,8 @@ def month_keys(start, end):
 
 
 # ─── Figures ──────────────────────────────────────────────────────────────────
-
-def _map_figure(extent, tiles, boundary, draw, units=('m', 'km')):
-    fig = rk.new_figure(MAP_WIDTH_IN, MAP_WIDTH_IN / MAP_ASPECT)
-    ax = fig.add_axes([0, 0, 1, 1])
-    rk.draw_map(ax, extent, tiles=tiles, boundary=boundary, units=units)
-    draw(ax)
-    return rk.figure_png(fig)
-
+#
+# Only the numbers are prepared here; the drawing and its style are in report_figures.py.
 
 def _coord_cell(row, key):
     """Coordinate for the effort table; '≈' marks a territory centroid."""
@@ -648,68 +646,21 @@ def _mapped(report):
     return [r for r in report['locations'] if r.get('precise', True)]
 
 
-def effort_map(report, extent, tiles, boundary, t):
-    locs = _mapped(report)
-
-    def draw(ax):
-        xy = [rk.to_mercator(r['lon'], r['lat']) for r in locs]
-        if not xy:
-            return
-        xs, ys = zip(*xy)
-        sizes = rk.point_sizes([r['camera_days'] for r in locs])
-        ax.scatter(xs, ys, s=sizes, c='#1565c0', alpha=0.75, edgecolors='white',
-                   linewidths=0.8, zorder=4)
-        vmax = max(r['camera_days'] for r in locs) or 1
-        handles = []
-        for v in sorted({max(1, round(vmax / 4)), max(1, round(vmax / 2)), vmax}):
-            handles.append(ax.scatter([], [], s=rk.point_sizes([v, vmax])[0], c='#1565c0',
-                                      alpha=0.75, edgecolors='white', label=str(v)))
-        ax.legend(handles=handles, title=t['camera_days_axis'], loc='upper left', fontsize=7,
-                  title_fontsize=7, framealpha=0.85, labelspacing=1.2, borderpad=0.8)
-    return _map_figure(extent, tiles, boundary, draw, t['units'])
+def effort_map(report, ctx):
+    t = ctx['t']
+    return rf.draw_map(rf.WIDTH_CM, ctx['extent'], tiles=ctx['tiles'], boundary=ctx['boundary'], lang=ctx['lang'],
+                       points=[(r['lon'], r['lat'], r['camera_days']) for r in _mapped(report)],
+                       size_title=t['camera_days_axis'], boundary_label=t['legend_boundary'], color=rf.EFFORT)
 
 
-def species_map(report, row, extent, tiles, boundary, t):
-    locs = _mapped(report)
-
-    def draw(ax):
-        hit = row['locations']
-        empty = [rk.to_mercator(r['lon'], r['lat']) for r in locs if r['id'] not in hit]
-        if empty:
-            xs, ys = zip(*empty)
-            ax.scatter(xs, ys, s=20, facecolors='white', edgecolors='#424242', linewidths=0.9,
-                       zorder=3, label=t['legend_without'])
-        with_rec = [r for r in locs if r['id'] in hit]
-        if with_rec:
-            xs, ys = zip(*[rk.to_mercator(r['lon'], r['lat']) for r in with_rec])
-            vals = [hit[r['id']] for r in with_rec]
-            ax.scatter(xs, ys, s=rk.point_sizes(vals), c='#c62828', alpha=0.8,
-                       edgecolors='white', linewidths=0.8, zorder=4, label=t['legend_with'])
-        ax.legend(loc='upper left', fontsize=7, framealpha=0.85)
-    return _map_figure(extent, tiles, boundary, draw, t['units'])
-
-
-def bar_chart(labels, values, xlabel, horizontal=True, height=None):
-    fig = rk.new_figure(6.7, height or max(2.2, 0.28 * len(labels) + 0.8))
-    ax = fig.add_subplot(111)
-    if horizontal:
-        pos = list(range(len(labels)))[::-1]
-        ax.barh(pos, values, color='#1565c0')
-        ax.set_yticks(pos)
-        ax.set_yticklabels(labels, fontsize=8)
-        ax.set_xlabel(xlabel, fontsize=8)
-        for p_, v in zip(pos, values):
-            ax.text(v, p_, f' {v}', va='center', fontsize=7)
-    else:
-        ax.bar(range(len(labels)), values, color='#1565c0')
-        ax.set_xticks(range(len(labels)))
-        ax.set_xticklabels(labels, fontsize=7, rotation=90 if len(labels) > 14 else 0)
-        ax.set_ylabel(xlabel, fontsize=8)
-    ax.tick_params(labelsize=7)
-    for side in ('top', 'right'):
-        ax.spines[side].set_visible(False)
-    fig.tight_layout()
-    return rk.figure_png(fig)
+def species_map(report, row, ctx):
+    t, hit, locs = ctx['t'], row['locations'], _mapped(report)
+    return rf.draw_map(rf.SPECIES_MAP_WIDTH_CM, ctx['extent'], tiles=ctx['tiles'], boundary=ctx['boundary'],
+                       lang=ctx['lang'],
+                       points=[(r['lon'], r['lat'], hit[r['id']]) for r in locs if r['id'] in hit],
+                       empty=[(r['lon'], r['lat']) for r in locs if r['id'] not in hit],
+                       size_title=t['records_axis'], empty_label=t['legend_without'],
+                       boundary_label=t['legend_boundary'])
 
 
 def month_label(key, lang, multi_year):
@@ -718,51 +669,22 @@ def month_label(key, lang, multi_year):
     return f'{name} {str(y)[2:]}' if multi_year else name
 
 
-def season_chart(report, rows, months, lang, t):
-    fig = rk.new_figure(6.7, 3.2)
-    ax = fig.add_subplot(111)
-    effort = report['effort_month']
+def _month_labels(months, lang):
     multi = len({y for y, _m in months}) > 1
-    x = list(range(len(months)))
-    for row in rows:
-        ys = []
-        for key in months:
-            e = effort.get(key, 0)
-            ys.append(100.0 * row['by_month'].get(key, 0) / e if e else float('nan'))
-        ax.plot(x, ys, marker='o', markersize=3, linewidth=1.4, label=species_label(row, lang))
-    ax.set_xticks(x)
-    ax.set_xticklabels([month_label(k, lang, multi) for k in months], fontsize=7,
-                       rotation=90 if len(months) > 14 else 0)
-    ax.set_ylabel(t['rate_axis'], fontsize=8)
-    ax.tick_params(labelsize=7)
-    ax.legend(fontsize=7, ncol=3, frameon=False, loc='lower left', bbox_to_anchor=(0, 1.0))
-    ax.set_ylim(bottom=0)
-    for side in ('top', 'right'):
-        ax.spines[side].set_visible(False)
-    fig.tight_layout()
-    return rk.figure_png(fig)
+    return [month_label(k, lang, multi) for k in months]
+
+
+def season_chart(report, rows, months, lang, t):
+    effort = report['effort_month']
+    return rf.panels_by_month(
+        [(species_label(row, lang), [100.0 * row['by_month'].get(k, 0) / effort[k] if effort.get(k) else None
+                                     for k in months]) for row in rows],
+        _month_labels(months, lang), t['rate_axis'], t['legend_no_effort'], lang)
 
 
 def diel_chart(rows, lang, t):
-    n = len(rows)
-    cols = 2
-    nrows = (n + 1) // cols
-    fig = rk.new_figure(6.7, 1.9 * nrows + 0.3)
-    for i, row in enumerate(rows):
-        ax = fig.add_subplot(nrows, cols, i + 1)
-        ax.bar(range(24), row['diel'], color='#6a1b9a', width=0.85)
-        ax.set_title(species_label(row, lang), fontsize=8)
-        ax.set_xticks([0, 6, 12, 18, 23])
-        ax.tick_params(labelsize=7)
-        ax.set_xlim(-0.6, 23.6)
-        for side in ('top', 'right'):
-            ax.spines[side].set_visible(False)
-        if i % cols == 0:
-            ax.set_ylabel(t['series_axis'], fontsize=7)
-        if i >= n - cols:
-            ax.set_xlabel(t['hour_axis'], fontsize=7)
-    fig.tight_layout()
-    return rk.figure_png(fig)
+    return rf.panels_by_hour([(species_label(row, lang), row['diel']) for row in rows],
+                             t['hour_axis'], t['series_axis'], lang)
 
 
 def species_label(row, lang):
@@ -860,7 +782,7 @@ def write_docx(report, path, *, lang, institution_name, start, end, boundary=Non
            'comparison': comparison, 'verdicts': defaultdict(list)}
     points = [(r['lon'], r['lat']) for r in _mapped(report)]
     ctx['points'] = points
-    ctx['extent'] = rk.map_extent(boundary, points, aspect=MAP_ASPECT)
+    ctx['extent'] = rk.map_extent(boundary, points, aspect=rf.MAP_ASPECT)
 
     # Title page: on its own page, to be deleted when the report goes into another document.
     if comparison:
@@ -941,18 +863,15 @@ def _write_effort(w, report, ctx):
     if inside is not None and points and inside < len(points):
         w.para(t['outside_note'].format(n=len(points) - inside, total=len(points)))
     if has_map:
-        w.figure(effort_map(report, ctx['extent'], ctx['tiles'], ctx['boundary'], t), t['effort_map'],
-                 key='fig_effort')
+        w.figure(effort_map(report, ctx), t['effort_map'], key='fig_effort')
     w.table(t['effort_table'], t['effort_cols'], [
         (r['name'], _coord_cell(r, 'lat'), _coord_cell(r, 'lon'), _fmt_date(r['first']), _fmt_date(r['last']),
          r['camera_days'], r['records'], r['n_species'])
         for r in report['locations']
     ], col_widths_cm=[4.2, 1.7, 1.7, 2.0, 2.0, 1.7, 2.0, 1.2], font_size=9, key='tab_effort')
     months = month_keys(ctx['start'], ctx['end'])
-    multi = len({y for y, _m in months}) > 1
-    w.figure(bar_chart([month_label(k, lang, multi) for k in months],
-                       [report['effort_month'].get(k, 0) for k in months],
-                       t['camera_days_axis'], horizontal=False, height=2.6), t['effort_month'], key='fig_months')
+    w.figure(rf.effort_by_month(_month_labels(months, lang), [report['effort_month'].get(k, 0) for k in months],
+                                t['camera_days_axis'], t['legend_no_effort'], lang), t['effort_month'], key='fig_months')
     _write_losses(w, report, ctx)
     w.heading(t['h_rules'], level=3)
     rules = [r.format(gap=ctx['max_gap_days']) for r in t['rules']]
@@ -1012,8 +931,8 @@ def _write_species(w, report, ctx):
     w.table(t['species_table'], t['lead_cols'] + t['rate_cols'], rows, col_widths_cm=LEAD_WIDTHS + [1.2, 1.4],
             font_size=9, group_rows=groups, red_rows=reds, name_cols=(0, 1), key='tab_species')
     top = species[:TOP_CHART_SPECIES]
-    w.figure(bar_chart([species_label(r, lang) for r in top], [r['records'] for r in top],
-                       t['records_axis']), t['top_chart'], key='fig_top')
+    w.figure(rf.bars_by_name([species_label(r, lang) for r in top], [r['records'] for r in top],
+                             t['records_axis'], lang), t['top_chart'], key='fig_top')
 
 
 def _write_maps(w, report, ctx):
@@ -1025,9 +944,9 @@ def _write_maps(w, report, ctx):
     if ctx['points']:
         w.para(t['maps_intro'].format(n=len(common)))
         for i, row in enumerate(red + alien + common):
-            w.figure(species_map(report, row, ctx['extent'], ctx['tiles'], ctx['boundary'], t),
+            w.figure(species_map(report, row, ctx),
                      t['species_map'].format(name=species_label(row, lang), latin=row['latin']),
-                     width_cm=SPECIES_MAP_WIDTH_CM, key=f"fig_map_{row['id']}")
+                     key=f"fig_map_{row['id']}")
             ctx['progress'](50 + 30 * (i + 1) / len(red + alien + common))
     if report['biotopes']:
         w.table(t['biotope_table'], t['biotope_cols'], [
@@ -1357,36 +1276,14 @@ def common_species(windows, known):
 
 
 def index_chart(windows, rows, intervals, lang, t):
-    """Small multiples: rate and 95% interval per year; gaps for years without monitoring."""
-    cols = 2
-    nrows = (len(rows) + 1) // cols
-    fig = rk.new_figure(6.7, 1.75 * nrows + 0.3)
-    x = list(range(len(windows)))
-    for i, row in enumerate(rows):
-        ax = fig.add_subplot(nrows, cols, i + 1)
-        sid = row['id']
-        ys = [rc.rate(win.stats, sid) if win.stats else float('nan') for win in windows]
-        ax.plot(x, ys, color='#90a4ae', linewidth=1, zorder=2)
-        for xi, y, win in zip(x, ys, windows):
-            if not win.stats:
-                continue
-            ci = intervals[win.label][sid]
-            if ci:
-                ax.vlines(xi, ci[0], ci[1], color='#1565c0', linewidth=1.4, zorder=3)
-            ax.plot([xi], [y], marker='o', markersize=4.5, color='#1565c0', zorder=4,
-                    markerfacecolor='white' if win.low else '#1565c0')
-        ax.set_title(species_label(row, lang), fontsize=8)
-        ax.set_xticks(x)
-        ax.set_xticklabels([win.label for win in windows], fontsize=6.5)
-        ax.set_xlim(-0.4, len(windows) - 0.6)
-        ax.set_ylim(bottom=0)
-        ax.tick_params(axis='y', labelsize=6.5)
-        if i % cols == 0:
-            ax.set_ylabel(t['rate_axis'], fontsize=6.5)
-        for side in ('top', 'right'):
-            ax.spines[side].set_visible(False)
-    fig.tight_layout()
-    return rk.figure_png(fig)
+    """Rate and 95% interval per year; gaps for years without monitoring."""
+    def cell(win, sid):
+        if not win.stats:
+            return None
+        low, high = intervals[win.label][sid] or (None, None)
+        return rc.rate(win.stats, sid), low, high
+    return rf.panels_by_year([(species_label(row, lang), [cell(win, row['id']) for win in windows]) for row in rows],
+                             [(win.label, win.low) for win in windows], t['rate_axis'], t['year_legend'], lang)
 
 
 def _write_new_and_missing(w, report, comparison, ctx):
@@ -1438,33 +1335,12 @@ def _write_presence(w, report, ctx):
 
 
 def presence_chart(p, months, lang, t):
-    fig = rk.new_figure(6.7, 5.4)
-    axes = [fig.add_subplot(3, 1, i + 1) for i in range(3)]
-    multi = len({y for y, _m in months}) > 1
-
     def share(part, whole):
-        return 100.0 * part / whole if whole else float('nan')
-    for g in p['groups']:
-        style = dict(marker='o', markersize=3, linewidth=1.4, color=PRESENCE_COLORS[g['key']],
-                     label=t['presence_groups'][g['key']])
-        axes[0].plot(range(len(months)), [share(g['by_month'].get(k, 0), p['effort_month'].get(k, 0))
-                                          for k in months], **style)
-        axes[1].plot(range(7), [share(a, b) for a, b in zip(g['by_weekday'], p['effort_weekday'])], **style)
-        axes[2].plot(range(24), g['by_hour'], **style)
-    axes[0].set_xticks(range(len(months)))
-    axes[0].set_xticklabels([month_label(k, lang, multi) for k in months], fontsize=7,
-                            rotation=90 if len(months) > 14 else 0)
-    axes[1].set_xticks(range(7))
-    axes[1].set_xticklabels(t['weekdays'], fontsize=7)
-    axes[2].set_xticks(range(0, 24, 3))
-    axes[2].set_xlabel(t['hour_axis'], fontsize=7)
-    for ax, label in zip(axes, (t['share_axis'], t['share_axis'], t['series_axis'])):
-        ax.set_ylabel(label, fontsize=7)
-        ax.set_ylim(bottom=0)
-        ax.tick_params(labelsize=7)
-        for side in ('top', 'right'):
-            ax.spines[side].set_visible(False)
-    axes[0].legend(fontsize=7, ncol=len(p['groups']), frameon=False, loc='upper left',
-                   bbox_to_anchor=(0, 1.3))
-    fig.tight_layout()
-    return rk.figure_png(fig)
+        return 100.0 * part / whole if whole else None
+    rows = [(t['presence_groups'][g['key']],
+             [share(g['by_month'].get(k, 0), p['effort_month'].get(k, 0)) for k in months],
+             [share(a, b) for a, b in zip(g['by_weekday'], p['effort_weekday'])],
+             g['by_hour']) for g in p['groups']]
+    return rf.activity_matrix(rows, _month_labels(months, lang), t['weekdays'], {
+        'share': t['share_axis'], 'series': t['series_axis'], 'month': t['month_axis'],
+        'weekday': t['weekday_axis'], 'hour': t['hour_axis']}, t['legend_no_effort'], lang)

@@ -71,8 +71,10 @@ def overview(lang_code):
     else:
         can_identify = can_upload = can_manage = can_export = is_admin = False
 
+    from .report_routes import can_open_report
     return render_template(
         'overview.html',
+        can_report=can_open_report(current_user),
         can_identify=can_identify,
         can_upload=can_upload,
         can_manage=can_manage,
