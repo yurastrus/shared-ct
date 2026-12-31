@@ -123,6 +123,23 @@ def _report_options(lang_code):
                     'geodata': bool(groups)})
 
 
+@camera_traps_bp.route('/api/report/compare-years')
+def api_report_compare_years(lang_code):
+    return _guard(_compare_years)(lang_code)
+
+
+def _compare_years(lang_code):
+    """Past years the chosen period can be compared with (empty: the switch is disabled)."""
+    inst = _institution_or_none(request.args.get('institution_id', type=int))
+    if inst is None:
+        return jsonify({'error': 'forbidden'}), 403
+    start, end = _period_from_form(request.args)
+    if start is None:
+        return jsonify({'years': []})
+    with get_ct_engine().connect() as conn:
+        return jsonify({'years': report_ct.comparison_years(conn, inst.id, start, end)})
+
+
 @camera_traps_bp.route('/api/report/boundaries/search')
 def api_report_boundary_search(lang_code):
     return _guard(_boundary_search)(lang_code)
@@ -236,13 +253,19 @@ def _report_start(lang_code):
         if rk._parse_ref(boundary_ref) is None or not rk.geodata_available(current_app):
             return jsonify({'error': _('Невідомі межі.')}), 400
 
+    # A form without the field keeps the default, comparison on.
+    compare = form.get('compare', '1') == '1'
+    first_year = form.get('first_year', type=int)
+    if first_year is not None and not MIN_REPORT_YEAR <= first_year <= start.year:
+        return jsonify({'error': _('Неправильний перший рік порівняння.')}), 400
+
     lang = 'en' if g.lang_code == 'en' else 'uk'
     store = _store()
     job_id = store.create(current_user.id, meta={'institution_id': inst.id})
     inst_name = _inst_name(inst, lang)
-    filename = (f"CT_report_{rk.safe_filename(inst.code or inst.name_en or str(inst.id))}_"
-                f"{start.isoformat()}_{end.isoformat()}.docx")
-    store.update(job_id, filename=filename)
+    stem = (f"CT_report_{rk.safe_filename(inst.code or inst.name_en or str(inst.id))}_"
+            f"{start.isoformat()}_{end.isoformat()}")
+    store.update(job_id, filename=f'{stem}_single.docx')
     app = current_app._get_current_object()
     cfg = app.config.get('CAMERA_TRAP_CONFIG', {})
     max_gap = cfg.get('COVERAGE_MAX_GAP_DAYS', 15)
@@ -251,6 +274,9 @@ def _report_start(lang_code):
     tile_dir = os.path.join(app.instance_path, 'report_tiles')
 
     inst_id = inst.id
+    # Whoever does not manage the institution never gets exact camera positions,
+    # also if the page is opened to more roles later (coord_privacy.py).
+    exact = _is_admin() or inst_id in set(ct_access.manage_institution_ids(current_user) or ())
 
     def build(progress):
         boundary, name = None, boundary_name
@@ -261,14 +287,23 @@ def _report_start(lang_code):
         progress(5)
         with get_ct_engine().connect() as conn:
             report = report_ct.collect(conn, inst_id, start, end, max_gap_days=max_gap,
-                                       exclude_species_ids=DOMESTIC_SPECIES_IDS)
+                                       exclude_species_ids=DOMESTIC_SPECIES_IDS, exact=exact)
+            progress(15)
+            comparison = None
+            if compare:
+                comparison = report_ct.collect_comparison(
+                    conn, inst_id, start, end, report, first_year=first_year, max_gap_days=max_gap,
+                    exclude_species_ids=DOMESTIC_SPECIES_IDS, exact=exact)
+        if comparison:
+            store.update(job_id, filename=f'{stem}_multiyear.docx')
         progress(25)
         tiles = rk.TileFetcher(tile_dir, user_agent,
                                enabled=app.config.get('REPORT_BASEMAP', True))
         report_ct.write_docx(report, store.output_path(job_id), lang=lang,
                              institution_name=inst_name, start=start, end=end,
                              boundary=boundary, boundary_name=name, tiles=tiles,
-                             progress=progress, max_gap_days=max_gap)
+                             progress=progress, max_gap_days=max_gap,
+                             comparison=comparison, compare_requested=compare)
 
     rk.run_job(app, store, job_id, build)
     return jsonify({'job_id': job_id}), 202

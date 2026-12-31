@@ -83,9 +83,44 @@ and cut off before Section 5).
     stored as the field result; after moving things, select all and press F9.
 - Decimal comma in the Ukrainian report (`0,07`); coordinates keep the dot.
 
+## Decisions (2026-12-31): merging, distances, past years
+
+These rules supersede the 2026-12-03 list where they differ (sections were Heading 1, now they are Heading 2).
+
+**Merging the camera-trap and acoustic reports in Word**
+- The body is one Heading 1 («Фотопастковий моніторинг» / «Акустичний моніторинг»), all sections are Heading 2 and deeper.
+- The title block is alone on the first page: delete the page and the rest is ready to paste.
+- Every number in the text is a field: captions are `SEQ`, mentions («табл. 4») are `REF` to a bookmark on the number.
+  Bookmarks carry a module prefix (`ct_`, `pam_`), otherwise Word drops duplicates when two reports are joined.
+- How to merge: put one document after the other (paste, or Insert > Text from file), Ctrl+A, F9.
+- The species table starts with the same columns in both modules: Вид, Латинська назва, ЧКУ, Локацій, Частка локацій (%),
+  Між сусідніми локаціями (км: мін / сер / макс), Найбільша відстань (км). Module columns follow.
+
+**Facts, not verdicts.** The report gives numbers that a park compares with its own goals. It never says that a goal is met,
+gives no overall index, no trend test and no abundance estimate.
+
+**Distances.** Neighbour distance = from each location with the species to the nearest other one with it (min / mean / max);
+largest = between the two farthest. The same figures for the whole camera network stand beside them, because distances depend on where
+the cameras are. One location gives «не визначається». Locations with imprecise coordinates are left out. A reader without the right to
+exact coordinates gets distances computed from the shifted ones, so the shift cannot be undone from the report.
+
+**Past years** (switch on the page, on by default; off = strictly one period)
+- Seasons: cold 1 Nov to 30 Apr, warm 1 May to 31 Oct; never mixed. A winter is one season, «2025/26», and is taken whole even if the
+  report period cuts it. A period inside one season is kept as given and repeated in earlier years.
+- Tables show at most the last five years, charts all of them. No monitoring = dash, never zero.
+- Low effort (`*`, hollow marker): under half of the median camera-days or fewer than 5 cameras.
+- «Спільні точки»: the same location, or two locations at most 100 m apart, one to one.
+- 95 % intervals: bootstrap over cameras (2000 resamples). None with fewer than 5 cameras. Overlapping intervals = «різниця в межах похибки».
+- Maps, seasonal and diel charts cover the report period only.
+- File name ends in `_multiyear` or `_single`; the mode is also on the title page.
+
+**People, vehicles, dogs, livestock**: totals only, no images and no location names.
+
 ## Implementation
 
 `report_kit.DocxWriter` (each submodule): styles, heading list, SEQ captions,
 `set_names()` for Latin italics and red Red Data Book names, `systematic_key()`
 for table order. Charts and maps still choose species by number of records.
+`[[key]]` in a text becomes a REF field, `key=` names a table or figure; a missing key fails the build.
+The comparison is in `report_compare.py` (shared-ct).
 Tests: `tests/test_ct_report.py` (Chronicle layout section), `tests/test_pam_report.py`.

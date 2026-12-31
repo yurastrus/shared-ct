@@ -684,7 +684,8 @@ def systematic_key(row):
 
 # ─── DOCX helpers ─────────────────────────────────────────────────────────────
 
-NUMBER_RE = re.compile(r'^-?\d+(?:[.,]\d+)?$')   # numeric text: right-aligned
+# Numeric text is right-aligned: 12, 0,07, <0,1, 2020*, 0,3 / 0,8 / 1,5
+NUMBER_RE = re.compile(r'^[-<]?\d+(?:[.,]\d+)?\*?(?: / <?\d+(?:[.,]\d+)?)*$')
 
 
 class DocxWriter:
@@ -700,7 +701,10 @@ class DocxWriter:
       styles, so the numbers are not part of the heading text;
     * table and figure numbers are ``SEQ`` fields (the same ones Word's
       «Insert Caption» makes); the number is written as the field's current
-      result, and F9 refreshes it after a move.
+      result, and F9 refreshes it after a move;
+    * the text refers to them by ``[[key]]``, which becomes a ``REF`` field to a
+      bookmark on that number. Bookmarks carry ``ref_prefix`` so that a CT and a
+      PAM report pasted into one document do not clash.
     """
 
     FONT = 'Times New Roman'
@@ -708,7 +712,9 @@ class DocxWriter:
     TABLE_PT = 11
     SEQ_NAMES = {'Рис.': 'Рисунок', 'Fig.': 'Figure'}
 
-    def __init__(self, table_word='Таблиця', figure_word='Рис.'):
+    REF_RE = re.compile(r'\[\[(\w+)\]\]')
+
+    def __init__(self, table_word='Таблиця', figure_word='Рис.', ref_prefix='ct_'):
         from docx import Document
         from docx.shared import Cm
         self.doc = Document()
@@ -726,6 +732,9 @@ class DocxWriter:
         self.latin_names = set()     # printed in italics wherever they occur
         self.red_names = set()       # Red Data Book species: printed in red
         self._name_re = None
+        self.ref_prefix = ref_prefix
+        self._numbers = {}           # key -> number of its table or figure
+        self._refs = []              # (key, run with the shown number), filled on save
         self._setup_styles()
         self._setup_heading_numbering()
 
@@ -815,8 +824,19 @@ class DocxWriter:
                          if names else None)
 
     def _add_text(self, p, text, bold=False, italic=False, size=None, red_ok=True):
-        from docx.shared import Pt, RGBColor
+        """Text with names formatted and ``[[key]]`` turned into cross-references."""
         text = '' if text is None else str(text)
+        pos = 0
+        for m in self.REF_RE.finditer(text):
+            self._add_names(p, text[pos:m.start()], bold, italic, size, red_ok)
+            run = self._field(p, f'REF {self.ref_prefix}{m.group(1)} \\h', '?', bold=bold, size=size)
+            self._refs.append((m.group(1), run))
+            pos = m.end()
+        self._add_names(p, text[pos:], bold, italic, size, red_ok)
+        return p
+
+    def _add_names(self, p, text, bold, italic, size, red_ok):
+        from docx.shared import Pt, RGBColor
         pieces = []
         if self._name_re is None:
             pieces = [(text, False, False)]
@@ -838,7 +858,6 @@ class DocxWriter:
                 run.font.size = Pt(size)
             if is_red:
                 run.font.color.rgb = RGBColor(0xC0, 0, 0)
-        return p
 
     def _plain(self, p, align=None, line_spacing=None, indent=False):
         from docx.shared import Cm
@@ -850,6 +869,29 @@ class DocxWriter:
         if line_spacing is not None:
             pf.line_spacing = line_spacing
         return p
+
+    @staticmethod
+    def _narrow_cells(table, twips=45):
+        """Left and right cell padding of a wide table (Word's default is 108 twips)."""
+        from docx.oxml import parse_xml
+        from docx.oxml.ns import nsdecls, qn
+        props = table._tbl.tblPr
+        margins = parse_xml(f'<w:tblCellMar {nsdecls("w")}><w:left w:w="{twips}" w:type="dxa"/>'
+                            f'<w:right w:w="{twips}" w:type="dxa"/></w:tblCellMar>')
+        look = props.find(qn('w:tblLook'))
+        if look is not None:
+            look.addprevious(margins)
+        else:
+            props.append(margins)
+
+    @staticmethod
+    def _keep_row_whole(row, header=False):
+        """Never split a row between pages; ``header`` rows repeat on every page."""
+        from docx.oxml import OxmlElement
+        props = row._tr.get_or_add_trPr()
+        props.append(OxmlElement('w:cantSplit'))
+        if header:
+            props.append(OxmlElement('w:tblHeader'))
 
     @staticmethod
     def _mark_size(p, pt):
@@ -868,7 +910,23 @@ class DocxWriter:
                 rpr.append(el)
             el.set(qn('w:val'), str(int(pt * 2)))
 
-    def _field(self, p, instr, result, bold=False):
+    def _bookmark(self, p, key, start, number):
+        """Bookmark the runs of ``p`` from index ``start`` on, for REF fields."""
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+        if key in self._numbers:
+            raise ValueError(f'duplicate reference key: {key}')
+        ident = str(1000 + len(self._numbers))
+        self._numbers[key] = number
+        opening, closing = OxmlElement('w:bookmarkStart'), OxmlElement('w:bookmarkEnd')
+        opening.set(qn('w:id'), ident)
+        opening.set(qn('w:name'), self.ref_prefix + key)
+        closing.set(qn('w:id'), ident)
+        runs = p.runs[start:]
+        runs[0]._r.addprevious(opening)
+        runs[-1]._r.addnext(closing)
+
+    def _field(self, p, instr, result, bold=False, size=None):
         """A Word field (SEQ, REF …) with its current result already shown."""
         from docx.oxml import OxmlElement
         from docx.oxml.ns import qn
@@ -887,7 +945,11 @@ class DocxWriter:
         char('separate')
         shown = p.add_run(str(result))
         shown.bold = bold or None
+        if size:
+            from docx.shared import Pt
+            shown.font.size = Pt(size)
         char('end')
+        return shown
 
     # ── blocks ──
     def title(self, text, subtitle_lines=()):
@@ -898,7 +960,6 @@ class DocxWriter:
         self._add_text(p, text, bold=True, size=16)
         for line in subtitle_lines:
             self._add_text(self._plain(self.doc.add_paragraph(), WD_ALIGN_PARAGRAPH.CENTER), line)
-        self.doc.add_paragraph()
 
     def heading(self, text, level=1):
         self.doc.add_heading(text, level=level)
@@ -919,12 +980,13 @@ class DocxWriter:
         return self.n_figures + 1
 
     def table(self, caption, header, rows, col_widths_cm=None, font_size=None, note=None,
-              group_rows=(), red_rows=(), name_cols=()):
+              group_rows=(), red_rows=(), name_cols=(), key=None, center_from=None):
         """Numbered table: «Таблиця N» right-aligned, the title centred below it.
 
         ``header`` may be None (a two-column fact sheet, say). ``group_rows``
         are row indices printed bold (class headings); ``red_rows`` are Red
         Data Book species, whose cells in ``name_cols`` are printed red.
+        Columns from ``center_from`` on are centred (cells mixing 0, 5 (29) and –).
         """
         from docx.enum.table import WD_TABLE_ALIGNMENT
         from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -936,18 +998,25 @@ class DocxWriter:
         num.paragraph_format.keep_with_next = True
         num.add_run(f'{self.table_word} ')
         self._field(num, f'SEQ {self.table_seq} \\* ARABIC', self.n_tables)
+        if key:
+            self._bookmark(num, key, 1, self.n_tables)
         cap = self._plain(self.doc.add_paragraph(), WD_ALIGN_PARAGRAPH.CENTER, 1.0)
         cap.paragraph_format.space_after = Pt(4)
         cap.paragraph_format.keep_with_next = True
         self._add_text(cap, caption)
 
         ncols = len(header) if header else len(rows[0]) if rows else 1
-        table = self.doc.add_table(rows=1 if header else 0, cols=ncols)
+        # All rows at once and their cells read once: python-docx walks the whole
+        # table on every ``rows`` / ``cells`` access, so row by row is quadratic.
+        table = self.doc.add_table(rows=len(rows) + (1 if header else 0), cols=ncols)
+        grid = [(row, row.cells) for row in table.rows]
         table.style = 'Table Grid'
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
         table.autofit = False
 
-        head_size = min(size, 9) if ncols >= 6 else size
+        head_size = min(size, 8 if ncols >= 8 else 9) if ncols >= 6 else size
+        if ncols >= 6:
+            self._narrow_cells(table)    # leave the width to the words, not to the padding
 
         def fill(cell, value, bold=False, align=WD_ALIGN_PARAGRAPH.LEFT, red_ok=False, pt=size):
             p = cell.paragraphs[0]
@@ -958,25 +1027,31 @@ class DocxWriter:
             self._add_text(p, '' if value is None else value, bold=bold, size=pt, red_ok=red_ok)
 
         for i, h in enumerate(header or ()):
-            fill(table.rows[0].cells[i], h, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, pt=head_size)
+            fill(grid[0][1][i], h, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, pt=head_size)
+            grid[0][1][i].paragraphs[0].paragraph_format.keep_with_next = True   # no header alone on a page
         if header:
-            table.rows[0].repeat_table_header = True
+            self._keep_row_whole(grid[0][0], header=True)
         group_rows, red_rows, name_cols = set(group_rows), set(red_rows), set(name_cols)
         for ri, row in enumerate(rows):
-            cells = table.add_row().cells
+            new_row, cells = grid[ri + (1 if header else 0)]
+            self._keep_row_whole(new_row)
             for i, value in enumerate(row):
-                numeric = (isinstance(value, (int, float)) and not isinstance(value, bool)) or                     bool(isinstance(value, str) and NUMBER_RE.match(value))
-                fill(cells[i], value, bold=ri in group_rows,
-                     align=WD_ALIGN_PARAGRAPH.RIGHT if numeric else WD_ALIGN_PARAGRAPH.LEFT,
+                numeric = (isinstance(value, (int, float)) and not isinstance(value, bool)) or \
+                    bool(isinstance(value, str) and NUMBER_RE.match(value))
+                if center_from is not None and i >= center_from:
+                    align = WD_ALIGN_PARAGRAPH.CENTER
+                else:
+                    align = WD_ALIGN_PARAGRAPH.RIGHT if numeric else WD_ALIGN_PARAGRAPH.LEFT
+                fill(cells[i], value, bold=ri in group_rows, align=align,
                      red_ok=ri in red_rows and i in name_cols)
         if col_widths_cm:
             for i, w in enumerate(col_widths_cm):
                 if i < len(table.columns) and w:
                     table.columns[i].width = Cm(w)
-            for row in table.rows:
+            for _row, cells in grid:
                 for i, w in enumerate(col_widths_cm):
-                    if i < len(row.cells) and w:
-                        row.cells[i].width = Cm(w)
+                    if i < len(cells) and w:
+                        cells[i].width = Cm(w)
         if note:
             p = self._plain(self.doc.add_paragraph(), WD_ALIGN_PARAGRAPH.JUSTIFY, 1.0)
             p.paragraph_format.space_before = Pt(4)
@@ -984,7 +1059,7 @@ class DocxWriter:
         self.doc.add_paragraph()
         return self.n_tables
 
-    def figure(self, png, caption, width_cm=None):
+    def figure(self, png, caption, width_cm=None, key=None):
         """Picture with «Рис. N. caption» centred below it."""
         from docx.enum.text import WD_ALIGN_PARAGRAPH
         from docx.shared import Cm, Pt
@@ -998,6 +1073,8 @@ class DocxWriter:
         cap.paragraph_format.space_after = Pt(10)
         cap.add_run(f'{self.figure_word} ')
         self._field(cap, f'SEQ {self.figure_seq} \\* ARABIC', self.n_figures)
+        if key:
+            self._bookmark(cap, key, 1, self.n_figures)
         cap.add_run('. ')
         self._add_text(cap, caption, red_ok=False)
         return self.n_figures
@@ -1006,6 +1083,10 @@ class DocxWriter:
         self.doc.add_page_break()
 
     def save(self, path):
+        for key, run in self._refs:
+            if key not in self._numbers:
+                raise ValueError(f'reference to a missing table or figure: {key}')
+            run.text = str(self._numbers[key])
         self.doc.save(path)
 
 
