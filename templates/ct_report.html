@@ -126,6 +126,7 @@
         queued: {{ _('Звіт формується…')|tojson }},
         done: {{ _('Готово. Завантаження почалося.')|tojson }},
         again: {{ _('Завантажити ще раз')|tojson }},
+        todo: {{ _('Окремий файл «Що доробити»')|tojson }},
         failed: {{ _('Не вдалося сформувати звіт:')|tojson }},
         needKml: {{ _('Виберіть файл KML або KMZ.')|tojson }},
         needDates: {{ _('Вкажіть обидві дати.')|tojson }},
@@ -354,6 +355,12 @@
                 const a = document.createElement('a');
                 a.href = url; a.textContent = T.again;
                 statusEl.appendChild(a);
+                if (s.todo) {
+                    const b = document.createElement('a');
+                    b.href = url + '?file=todo'; b.textContent = T.todo;
+                    statusEl.append(' · ');
+                    statusEl.appendChild(b);
+                }
                 return;
             }
             if (s.status === 'failed') throw new Error(s.message || '');

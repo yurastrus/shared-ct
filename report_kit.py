@@ -1113,8 +1113,9 @@ class JobStore:
     def status_path(self, job_id):
         return os.path.join(self._dir(), f'{job_id}.json')
 
-    def output_path(self, job_id):
-        return os.path.join(self._dir(), f'{job_id}.docx')
+    def output_path(self, job_id, part=''):
+        """The report, or a companion file of the same job (``part``)."""
+        return os.path.join(self._dir(), f"{job_id}{'_' + part if part else ''}.docx")
 
     def create(self, user_id, meta=None):
         self.cleanup()

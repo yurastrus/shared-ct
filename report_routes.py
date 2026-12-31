@@ -24,6 +24,7 @@ from . import camera_traps_bp
 from . import access as ct_access
 from . import report_ct
 from . import report_kit as rk
+from . import report_todo
 from .database import get_ct_engine
 from .decorators import role_required
 from .domain import _
@@ -294,6 +295,8 @@ def _report_start(lang_code):
                 comparison = report_ct.collect_comparison(
                     conn, inst_id, start, end, report, first_year=first_year, max_gap_days=max_gap,
                     exclude_species_ids=DOMESTIC_SPECIES_IDS, exact=exact)
+            progress(20)
+            report_ct.collect_not_found(conn, report, comparison, DOMESTIC_SPECIES_IDS)
         if comparison:
             store.update(job_id, filename=f'{stem}_multiyear.docx')
         progress(25)
@@ -304,6 +307,13 @@ def _report_start(lang_code):
                              boundary=boundary, boundary_name=name, tiles=tiles,
                              progress=progress, max_gap_days=max_gap,
                              comparison=comparison, compare_requested=compare)
+        # The companion file must never cost the user the report itself.
+        try:
+            report_todo.write_docx(report, store.output_path(job_id, 'todo'), lang=lang, institution_name=inst_name,
+                                   start=start, end=end, boundary=boundary, comparison=comparison)
+            store.update(job_id, todo_filename=f"{stem.replace('CT_report_', 'CT_todo_', 1)}.docx")
+        except Exception as exc:  # noqa: BLE001
+            app.logger.error(f'Report job {job_id}: "to do" file failed: {exc}', exc_info=True)
 
     rk.run_job(app, store, job_id, build)
     return jsonify({'job_id': job_id}), 202
@@ -325,7 +335,8 @@ def _report_status(lang_code, job_id):
     state = _own_job(job_id)
     if state is None:
         return jsonify({'error': 'not found'}), 404
-    return jsonify({k: state.get(k) for k in ('status', 'progress', 'message')})
+    return jsonify({**{k: state.get(k) for k in ('status', 'progress', 'message')},
+                    'todo': bool(state.get('todo_filename'))})
 
 
 @camera_traps_bp.route('/api/report/download/<job_id>')
@@ -336,8 +347,9 @@ def api_report_download(lang_code, job_id):
 def _report_download(lang_code, job_id):
     state = _own_job(job_id)
     store = _store()
-    path = store.output_path(job_id) if state else None
+    todo = request.args.get('file') == 'todo'
+    path = store.output_path(job_id, 'todo' if todo else '') if state else None
     if state is None or state.get('status') != 'done' or not os.path.exists(path):
         abort(404)
-    return send_file(path, as_attachment=True, download_name=state.get('filename') or 'report.docx',
+    return send_file(path, as_attachment=True, download_name=state.get('todo_filename' if todo else 'filename') or 'report.docx',
                      mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document')

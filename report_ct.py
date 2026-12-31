@@ -28,6 +28,7 @@ from sqlalchemy import text
 
 from . import gap_analysis as ga
 from . import report_compare as rc
+from . import report_extra as rx
 from . import report_kit as rk
 from .consensus import consensus_ctes
 
@@ -110,6 +111,7 @@ T = {
             ('n_mammals', 'з них ссавців'),
             ('n_birds', 'з них птахів'),
             ('n_redbook', 'Видів Червоної книги України (2021)'),
+            ('n_nonnative', 'Чужорідних видів'),
         ],
         'pending_note': 'Неперевірені серії становлять {share:.0f}% усіх серій періоду: поки їх не переглянуто, кількість реєстрацій занижена.',
         'main_species': 'Види з перевіреними реєстраціями перелічено в табл. [[tab_species]]. Найчастіше траплялися: {names}.',
@@ -143,7 +145,7 @@ T = {
         'found_one': ' Відстань між локаціями не визначається.',
         'found_net': 'Для порівняння, відстань між сусідніми камерами всієї мережі: найменша {min} км, середня {mean} км, найбільша {max} км; між найвіддаленішими камерами {span} км.',
         'h_maps': 'Поширення',
-        'maps_intro': 'Карти подано для всіх видів Червоної книги і {n} найчастіше зареєстрованих видів. Зафарбований кружок: вид зареєстровано (розмір відповідає кількості реєстрацій). Порожній кружок: камера працювала, але вид не зареєстровано. Відсутність реєстрації не доводить відсутності виду.',
+        'maps_intro': 'Карти подано для всіх видів Червоної книги, чужорідних видів і {n} інших найчастіше зареєстрованих видів. Зафарбований кружок: вид зареєстровано (розмір відповідає кількості реєстрацій). Порожній кружок: камера працювала, але вид не зареєстровано. Відсутність реєстрації не доводить відсутності виду.',
         'species_map': '{name} ({latin}): реєстрації по локаціях',
         'legend_with': 'вид зареєстровано',
         'legend_without': 'камера була, вид не зареєстровано',
@@ -249,6 +251,7 @@ T = {
             ('n_mammals', 'of them mammals'),
             ('n_birds', 'of them birds'),
             ('n_redbook', 'Red Data Book of Ukraine (2021) species'),
+            ('n_nonnative', 'Non-native species'),
         ],
         'pending_note': 'Unverified series are {share:.0f}% of all series of the period: until they are reviewed, record counts are too low.',
         'main_species': 'Species with verified records are listed in Table [[tab_species]]. Most often recorded: {names}.',
@@ -282,7 +285,7 @@ T = {
         'found_one': ' Distance between locations is not defined.',
         'found_net': 'For reference, the distance between neighbouring cameras of the whole network: minimum {min} km, mean {mean} km, maximum {max} km; between the farthest cameras {span} km.',
         'h_maps': 'Distribution',
-        'maps_intro': 'Maps are given for every Red Data Book species and the {n} most recorded species. Filled circle: species recorded (size follows the number of records). Hollow circle: a camera ran there but the species was not recorded. No record does not prove absence.',
+        'maps_intro': 'Maps are given for every Red Data Book species, every non-native species and the {n} most recorded of the others. Filled circle: species recorded (size follows the number of records). Hollow circle: a camera ran there but the species was not recorded. No record does not prove absence.',
         'species_map': '{name} ({latin}): records per location',
         'legend_with': 'species recorded',
         'legend_without': 'camera there, species not recorded',
@@ -352,6 +355,10 @@ T = {
         'figure_word': 'Fig.',
     },
 }
+
+
+for _lang, _texts in rx.TEXTS.items():
+    T[_lang].update(_texts)
 
 
 # ─── Data ─────────────────────────────────────────────────────────────────────
@@ -454,7 +461,14 @@ def collect(conn, institution_id, start, end, max_gap_days=15, exclude_species_i
         if sid in presence_ids:
             presence.append((sid, lid, d, h, n))
 
-    return summarize(data, meta, diel, n_verified, n_pending, presence, exact)
+    report = summarize(data, meta, diel, n_verified, n_pending, presence, exact)
+    report['extra'] = rx.collect(conn, cond, params, data, start, end)
+    return report
+
+
+def collect_not_found(conn, report, comparison, exclude_species_ids=()):
+    """Fill ``report['not_found']`` (report_extra.py); needs the comparison, if there is one."""
+    report['not_found'] = rx.collect_not_found(conn, report, comparison, species_meta, exclude_species_ids)
 
 
 def summarize_presence(rows, data):
@@ -596,6 +610,7 @@ def summarize(data, meta, diel, n_verified, n_pending, presence=(), exact=True):
             'n_mammals': sum(1 for r in species_rows if r['category'] == 'mammals'),
             'n_birds': sum(1 for r in species_rows if r['category'] == 'birds'),
             'n_redbook': sum(1 for r in species_rows if r['redbook']),
+            'n_nonnative': sum(1 for r in species_rows if rx.is_non_native(r['latin'])),
         },
     }
 
@@ -776,7 +791,7 @@ def _names_for(w, species):
 
 # ─── Document ─────────────────────────────────────────────────────────────────
 
-LEAD_WIDTHS = [2.95, 3.1, 1.75, 1.3, 1.35, 2.3, 1.65]      # the seven columns shared with PAM
+LEAD_WIDTHS = [2.95, 2.9, 1.75, 1.5, 1.35, 2.3, 1.65]      # the seven columns shared with PAM
 
 
 def _fmt_km(v, lang):
@@ -838,9 +853,11 @@ def write_docx(report, path, *, lang, institution_name, start, end, boundary=Non
     known = {r['id']: r for r in report['species']}
     if comparison:
         known = {**comparison.get('names', {}), **known}
-    _names_for(w, list(known.values()))
+    absent = [r for r in report.get('not_found') or () if r.get('id') not in known]
+    _names_for(w, list(known.values()) + absent)
     ctx = {'lang': lang, 't': t, 'known': known, 'boundary': boundary, 'tiles': tiles,
-           'start': start, 'end': end, 'progress': progress, 'max_gap_days': max_gap_days}
+           'start': start, 'end': end, 'progress': progress, 'max_gap_days': max_gap_days,
+           'comparison': comparison, 'verdicts': defaultdict(list)}
     points = [(r['lon'], r['lat']) for r in _mapped(report)]
     ctx['points'] = points
     ctx['extent'] = rk.map_extent(boundary, points, aspect=MAP_ASPECT)
@@ -864,7 +881,9 @@ def write_docx(report, path, *, lang, institution_name, start, end, boundary=Non
     _write_effort(w, report, ctx)
     progress(40)
     _write_redbook(w, report, ctx)
+    _write_nonnative(w, report, ctx)
     _write_species(w, report, ctx)
+    _write_groups(w, report, ctx)
     progress(50)
     if report['species']:
         _write_maps(w, report, ctx)
@@ -873,9 +892,12 @@ def write_docx(report, path, *, lang, institution_name, start, end, boundary=Non
     if comparison:
         _write_comparison(w, report, comparison, ctx)
     progress(93)
+    _write_not_found(w, report, ctx)
+    _write_essays(w, report, ctx)
     _write_presence(w, report, ctx)
     progress(95)
     w.save(path)
+    report['verdicts'] = dict(ctx['verdicts'])          # for the "to do" file
     return path
 
 
@@ -931,6 +953,7 @@ def _write_effort(w, report, ctx):
     w.figure(bar_chart([month_label(k, lang, multi) for k in months],
                        [report['effort_month'].get(k, 0) for k in months],
                        t['camera_days_axis'], horizontal=False, height=2.6), t['effort_month'], key='fig_months')
+    _write_losses(w, report, ctx)
     w.heading(t['h_rules'], level=3)
     rules = [r.format(gap=ctx['max_gap_days']) for r in t['rules']]
     if not report.get('exact', True):
@@ -996,15 +1019,16 @@ def _write_species(w, report, ctx):
 def _write_maps(w, report, ctx):
     t, lang, species = ctx['t'], ctx['lang'], report['species']
     red = sorted((r for r in species if r['redbook']), key=rk.systematic_key)
-    common = [r for r in species if not r['redbook']][:MAX_SPECIES_MAPS]
+    alien = sorted((r for r in species if not r['redbook'] and rx.is_non_native(r['latin'])), key=rk.systematic_key)
+    common = [r for r in species if not r['redbook'] and r not in alien][:MAX_SPECIES_MAPS]
     w.heading(t['h_maps'], level=2)
     if ctx['points']:
         w.para(t['maps_intro'].format(n=len(common)))
-        for i, row in enumerate(red + common):
+        for i, row in enumerate(red + alien + common):
             w.figure(species_map(report, row, ctx['extent'], ctx['tiles'], ctx['boundary'], t),
                      t['species_map'].format(name=species_label(row, lang), latin=row['latin']),
                      width_cm=SPECIES_MAP_WIDTH_CM, key=f"fig_map_{row['id']}")
-            ctx['progress'](50 + 30 * (i + 1) / len(red + common))
+            ctx['progress'](50 + 30 * (i + 1) / len(red + alien + common))
     if report['biotopes']:
         w.table(t['biotope_table'], t['biotope_cols'], [
             (b['name_en' if lang == 'en' else 'name_uk'], b['n_locations'], b['camera_days'], b['n_species'],
@@ -1024,6 +1048,142 @@ def _write_activity(w, report, ctx):
     diel_rows = [r for r in species if sum(r['diel'])][:DIEL_SPECIES]
     if diel_rows:
         w.figure(diel_chart(diel_rows, lang, t), t['diel_chart'], key='fig_diel')
+
+
+# ─── Second stage (calculations in report_extra.py) ───────────────────────────
+
+def _write_nonnative(w, report, ctx):
+    t, lang = ctx['t'], ctx['lang']
+    w.heading(t['h_nonnative'], level=2)
+    rows = sorted((r for r in report['species'] if rx.is_non_native(r['latin'])), key=rk.systematic_key)
+    if not rows:
+        w.para(t['nonnative_none'])
+        w.para(t['nonnative_note'])
+        return
+    total = report['facts']['n_locations']
+    w.table(t['nonnative_table'], t['lead_cols'] + t['redbook_cols'], [
+        _lead_cells(r, total, lang, t) + (r['records'], _fmt_date(r['first']), _fmt_date(r['last'])) for r in rows
+    ], col_widths_cm=[2.25, 2.3, 1.7, 1.3, 1.35, 2.05, 1.65, 1.2, 1.6, 1.6], font_size=9, name_cols=(0, 1),
+        note=t['nonnative_note'], key='tab_nonnative')
+
+
+def _months_text(months, lang):
+    return ', '.join(MONTHS[lang][m - 1] for m in months)
+
+
+def _write_groups(w, report, ctx):
+    t, lang = ctx['t'], ctx['lang']
+    groups = (report.get('extra') or {}).get('groups') or {}
+    shown = sorted((r for r in report['species'] if r['id'] in groups and
+                    (groups[r['id']]['mean'] is not None or groups[r['id']]['young_series'])), key=rk.systematic_key)
+    if not shown:
+        return
+    w.heading(t['h_groups'], level=2)
+    w.para(t['groups_intro'])
+    rows = []
+    for r in shown:
+        g = groups[r['id']]
+        rows.append((species_label(r, lang), g['series'], '–' if g['mean'] is None else _num(f"{g['mean']:.1f}", lang),
+                     g['max'], '–' if g['mean'] is None else _pct(g['grouped'], g['series'], lang),
+                     g['young_series'], g['young_locations'], _months_text(g['young_months'], lang)))
+    w.table(t['groups_table'], t['groups_cols'], rows, col_widths_cm=[3.4, 1.4, 1.9, 1.8, 1.9, 1.9, 1.9, 2.8],
+            font_size=9, red_rows=[i for i, r in enumerate(shown) if r['redbook']], name_cols=(0,),
+            note=t['groups_note'].format(n=rx.MIN_GROUP_SERIES), key='tab_groups', center_from=1)
+
+
+def _write_losses(w, report, ctx):
+    t, lang = ctx['t'], ctx['lang']
+    x = (report.get('extra') or {}).get('losses')
+    if not x:
+        return
+    w.heading(t['h_losses'], level=3)
+    if not x['planned']:
+        w.para(t['losses_none'])
+    elif not x['causes']:
+        w.para(t['losses_all_ok'].format(planned=x['planned']))
+    else:
+        w.para(t['losses_intro'].format(planned=x['planned'], lost=x['lost'], share=_pct(x['lost'], x['planned'], lang)))
+        w.table(t['losses_table'], t['losses_cols'], [
+            (t['causes'][c['key']], '' if c['key'] in ('pending', 'unknown') else c['flagged'], c['locations'], c['days'])
+            for c in x['causes']
+        ], col_widths_cm=[6.0, 3.6, 3.6, 3.6], font_size=11, note=t['losses_note'], key='tab_losses')
+    if x['planned'] and x['unlisted']:
+        w.para(t['losses_unlisted'].format(n=len(x['unlisted'])))
+    if x['undated']:
+        w.para(t['losses_undated'].format(n=len(x['undated'])))
+    if x['breaks']:
+        w.para(t['losses_breaks'].format(days=sum(x['breaks'].values()), n=len(x['breaks'])))
+
+
+def _write_not_found(w, report, ctx):
+    t, lang, rows = ctx['t'], ctx['lang'], report.get('not_found')
+    if rows is None:
+        return
+    past = bool(ctx['comparison'])
+    w.heading(t['h_notfound'], level=2)
+    if not rows:
+        w.para(t['notfound_none' if past else 'notfound_none_gbif'])
+        return
+    w.para(t['notfound_intro'].format(sources=t['notfound_src_both' if past else 'notfound_src_gbif'].format(
+        km=rx.GBIF_RADIUS_M // 1000)))
+    order = sorted(rows, key=lambda r: (not r.get('last'), r['p'] is None, rk.systematic_key(r)))
+    body = []
+    for r in order:
+        known_p = r['p'] is not None
+        cells = [species_label(r, lang), r['latin'], _redbook(r, lang) if r.get('listed', True) else '–', _fmt_date(r.get('last')) or '–', r['gbif'],
+                 _num(f"{100 * r['p']:.1f}", lang) if known_p else '–', r['weeks'] if known_p else '–',
+                 _confidence(r['typical']) if known_p else '–',
+                 f"{r['enough']} {t['of']} {r['cameras']}" if known_p else '–']
+        body.append(cells if past else cells[:3] + cells[4:])
+    cols = list(t['notfound_cols'])
+    widths = [2.7, 2.9, 1.7, 1.75, 1.4, 1.7, 1.6, 1.5, 1.75]
+    if not past:
+        del cols[3], widths[3]
+    w.table(t['notfound_table'], cols, body, col_widths_cm=widths, font_size=9,
+            red_rows=[i for i, r in enumerate(order) if r.get('redbook')], name_cols=(0, 1),
+            note=t['notfound_note'].format(n=rx.MIN_P_LOCATIONS), key='tab_notfound', center_from=3)
+
+
+def _confidence(v):
+    """Percent of a probability below one: never rounded up to 100."""
+    return '>99' if v > 0.99 else f'{100 * v:.0f}'
+
+
+def _write_essays(w, report, ctx):
+    """One short paragraph per species, each sentence only when the data carry it."""
+    t, lang = ctx['t'], ctx['lang']
+    rows = sorted((r for r in report['species'] if r['redbook'] or rx.is_non_native(r['latin'])
+                   or r['records'] >= rx.ESSAY_MIN_RECORDS), key=rk.systematic_key)
+    if not rows:
+        return
+    groups = (report.get('extra') or {}).get('groups') or {}
+    new = set((ctx['comparison'] or {}).get('new') or ())
+    total = report['facts']['n_locations']
+    w.heading(t['h_essays'], level=2)
+    w.para(t['essays_intro'].format(n=rx.ESSAY_MIN_RECORDS, share=rx.MIN_HOURS_SHARE))
+    for r in rows:
+        text_ = t['es_main'].format(name=species_label(r, lang), latin=r['latin'], n=r['n_locations'], total=total,
+                                    share=_pct(r['n_locations'], total, lang), records=r['records'],
+                                    rate=_fmt_rate(r['rate'], lang))
+        if r['id'] in new:
+            text_ += t['es_new']
+        month = rx.peak_month(r['by_month'], report['effort_month'])
+        if month:
+            text_ += t['es_month'].format(month=t['months_in'][month[0] - 1], rate=_fmt_rate(month[1], lang))
+        hours = rx.busiest_hours(r['diel'])
+        if hours:
+            text_ += t['es_hours'].format(h0=hours[0], h1=hours[1], share=f'{hours[2]:.0f}')
+        g = groups.get(r['id'])
+        if g and g['max'] > 1:
+            text_ += (t['es_group'].format(mean=_num(f"{g['mean']:.1f}", lang), max=g['max']) if (g['mean'] or 0) >= 1.05
+                      else t['es_group_max'].format(max=g['max']))
+        if g and g['young_series']:
+            text_ += t['es_young'].format(n=g['young_series'], months=_months_text(g['young_months'], lang))
+        for v in ctx['verdicts'].get(r['id'], ()):
+            text_ += t['es_compare'].format(season=v['season'], now=v['now'], prev=v['prev'], verdict=v['verdict'],
+                                            matched=t['es_same'] if v['matched'] == v['verdict'] else
+                                            t['es_other'].format(matched=v['matched']), r0=_fmt_rate(v['r0'], lang), r1=_fmt_rate(v['r1'], lang))
+        w.para(text_)
 
 
 # ─── Comparison with past years ───────────────────────────────────────────────
@@ -1174,6 +1334,8 @@ def _write_season(w, windows, season, ctx, main):
         if row.get('redbook'):
             reds.append(len(rows))
         rows.append((species_label(row, lang), with_ci(r0, c0), with_ci(r1, c1), v_all, v_match))
+        ctx['verdicts'][sid].append({'season': season.rstrip('.'), 'now': now.label, 'prev': prev.label,
+                                     'r0': r0, 'r1': r1, 'verdict': v_all, 'matched': v_match})
     fmt = {'prev': _year_head(prev), 'now': _year_head(now), 'n': len(pairs), 'season': season}
     w.table(t['verdict_table'].format(**fmt), [c.format(**fmt) for c in t['verdict_cols']], rows,
             col_widths_cm=[3.4, 3.2, 3.2, 3.6, 3.6], font_size=10, red_rows=reds, name_cols=(0,),

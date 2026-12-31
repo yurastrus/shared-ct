@@ -116,6 +116,23 @@ exact coordinates gets distances computed from the shifted ones, so the shift ca
 
 **People, vehicles, dogs, livestock**: totals only, no images and no location names.
 
+## Second stage (2026-12-31)
+
+Calculations and texts: `report_extra.py`; sections: `report_ct.py`; the separate file: `report_todo.py`.
+
+- **Non-native species**: a list of names in the code (`NON_NATIVE`), ct_db has no such column. The golden jackal is not on it, it spreads on its own.
+- **Group size**: animals in one series, the median over verifiers. Mean from 5 series on. Young: at least one verifier set the tag
+  «Молода особина» or «Дорослий з потомством». Never presented as a number of animals.
+- **Lost camera-days**: days covered by a deployment that are not camera-days. One cause per day, order in `LOSS_CAUSES`. The journal
+  mostly holds the actual end date, so losses to batteries and cards are too low, and the note under the table says so.
+  Without a journal the report says that causes cannot be named and gives only the breaks in the data.
+- **Species not found** (mammals only): earlier records of the institution, or GBIF records within 25 km. A one-period report uses GBIF only.
+  Weekly probability comes from the whole platform and needs 10 locations and 10 camera-weeks. It is naive and too high, so it is applied to
+  single cameras and never to the network. Only the number is printed, not where the records come from.
+- **Species paragraphs**: Red Data Book, non-native and species with 5 records or more. A sentence appears only when the data carry it.
+- **«Що доробити»**: separate DOCX (`?file=todo`), because it is internal. Location names, no coordinates, nothing about people.
+  If it fails, the report itself is still delivered.
+
 ## Implementation
 
 `report_kit.DocxWriter` (each submodule): styles, heading list, SEQ captions,
